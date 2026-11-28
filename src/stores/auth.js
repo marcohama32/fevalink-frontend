@@ -45,6 +45,15 @@ export const useAuthStore = defineStore('auth', () => {
     return data.user
   }
 
+  const loginWithGoogle = async (payload) => {
+    const data = await apiFetch('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    })
+    setSession(data.token, data.user)
+    return data.user
+  }
+
   const register = async (name, email, password) => {
     const data = await apiFetch('/auth/register', {
       method: 'POST',
@@ -111,6 +120,7 @@ export const useAuthStore = defineStore('auth', () => {
     isVerified,
     login,
     loginWithFacebook,
+    loginWithGoogle,
     register,
     verifyOtp,
     resendOtp,
