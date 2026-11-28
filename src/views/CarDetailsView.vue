@@ -244,31 +244,35 @@ const specColumns = computed(() => car.value ? [
             <span class="price-note">* Preço de parque certificado em Moçambique</span>
           </div>
 
-          <!-- CTA Buttons -->
+          <!-- Key Highlights -->
+          <div class="highlights-grid">
+            <div class="hl-item"><span>Ano</span><strong>{{ car.year }}</strong></div>
+            <div class="hl-item"><span>Quilometragem</span><strong>{{ formatMileage(car.mileage) || '0 km' }}</strong></div>
+            <div class="hl-item"><span>Transmissão</span><strong>{{ car.transmission }}</strong></div>
+            <div class="hl-item"><span>Combustível</span><strong>{{ car.fuel }}</strong></div>
+            <div class="hl-item"><span>Categoria</span><strong>{{ car.category || 'Sedan' }}</strong></div>
+            <div class="hl-item"><span>Localização</span><strong>{{ car.location }}</strong></div>
+          </div>
+
+          <p v-if="car.description" class="car-desc">{{ car.description }}</p>
+
+          <!-- CTA Buttons (2x2 Grid) -->
           <div class="cta-buttons">
             <button @click="openBuyModal" class="btn btn-primary btn-cta" id="details-buy-btn">
               Comprar / Reservar
             </button>
-            <button @click="addToCart" class="btn btn-outline btn-cta" id="details-cart-btn">
+            <button @click="addToCart" class="btn btn-cta btn-cart-outline" id="details-cart-btn">
               <ShoppingCart :size="17" />
-              {{ cartFeedback ? 'Adicionado!' : (isInCart ? 'No Carrinho' : 'Carrinho') }}
+              {{ cartFeedback ? 'Adicionado!' : (isInCart ? 'No Carrinho' : 'Adicionar ao Carrinho') }}
             </button>
-            <a :href="whatsappUrl" target="_blank" rel="noopener" class="btn btn-outline btn-cta" id="details-whatsapp-btn">
+            <a :href="whatsappUrl" target="_blank" rel="noopener" class="btn btn-cta btn-whatsapp" id="details-whatsapp-btn">
               <MessageCircle :size="17" />
               WhatsApp
             </a>
-            <a :href="'tel:' + car.sellerPhone" class="btn btn-outline btn-cta" id="details-phone-btn">
+            <a :href="'tel:' + car.sellerPhone" class="btn btn-cta btn-call-outline" id="details-phone-btn">
               <Phone :size="17" />
               {{ car.sellerPhone }}
             </a>
-          </div>
-
-          <!-- Quick badges -->
-          <div class="quick-badges">
-            <span class="qb"><ShieldCheck :size="14" /> Documentação Verificada</span>
-            <span class="qb"><MapPin :size="14" /> {{ car.location }}</span>
-            <span class="qb">📅 {{ car.year }}</span>
-            <span class="qb">⛽ {{ car.fuel }}</span>
           </div>
 
           <!-- Seller -->
@@ -588,28 +592,57 @@ const specColumns = computed(() => car.value ? [
 }
 .price-note { font-size: 0.78rem; color: #aaa; }
 
-/* CTA buttons */
-.cta-buttons { display: flex; flex-direction: column; gap: 10px; }
+/* Highlights grid */
+.highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+@media (max-width: 520px) { .highlights-grid { grid-template-columns: repeat(2, 1fr); } }
+.hl-item {
+  background: #f6f9fe;
+  border: 1px solid var(--border-card);
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.hl-item span { display: block; font-size: 0.72rem; color: var(--text-secondary); }
+.hl-item strong { font-size: 0.88rem; color: var(--text-dark); }
+
+/* CTA buttons (2x2 clean grid) */
+.cta-buttons { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (max-width: 480px) { .cta-buttons { grid-template-columns: 1fr; } }
 .btn-cta {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 13px 24px;
-  border-radius: 8px;
+  padding: 12px 16px;
+  border-radius: 10px;
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   cursor: pointer;
   text-decoration: none;
-  border: 2px solid transparent;
-  transition: all 0.22s ease;
+  border: 1.5px solid transparent;
+  transition: all 0.2s ease;
 }
-.btn-outline {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: transparent;
+.btn-cart-outline {
+  border-color: var(--secondary);
+  color: var(--secondary);
+  background: #fff;
 }
-.btn-outline:hover { background: var(--primary); color: #fff; }
+.btn-cart-outline:hover { background: var(--secondary); color: #fff; }
+.btn-whatsapp {
+  border-color: #16a34a;
+  color: #16a34a;
+  background: #f0fdf4;
+}
+.btn-whatsapp:hover { background: #16a34a; color: #fff; }
+.btn-call-outline {
+  border-color: var(--border-color);
+  color: var(--text-dark);
+  background: #fff;
+}
+.btn-call-outline:hover { border-color: var(--text-dark); background: #f8fafc; }
 
 /* Quick badges */
 .quick-badges {
