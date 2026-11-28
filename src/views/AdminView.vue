@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { apiFetch } from '../services/api'
 import { useAuthStore } from '../stores/auth'
@@ -252,6 +252,10 @@ const updateOrderStatus = async (order, status) => {
 }
 
 onMounted(loadOverview)
+
+watch(() => auth.isVerified, (verified) => {
+  if (verified) loadOverview()
+})
 </script>
 
 <template>
