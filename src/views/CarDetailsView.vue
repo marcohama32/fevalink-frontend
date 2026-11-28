@@ -45,9 +45,13 @@ const addToCart = async () => {
     ui.openLogin()
     return
   }
-  await client.addToCart(car.value.id)
-  cartFeedback.value = true
-  setTimeout(() => { cartFeedback.value = false }, 2200)
+  try {
+    await client.addToCart(car.value.id)
+    cartFeedback.value = true
+    setTimeout(() => { cartFeedback.value = false }, 2200)
+  } catch (err) {
+    alert(err.message || 'Não foi possível adicionar ao carrinho.')
+  }
 }
 
 const formatPrice = (v) =>

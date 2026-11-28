@@ -124,8 +124,8 @@ onMounted(() => {
             <label class="field-label">Observações (opcional)</label>
             <textarea v-model="notes" rows="2" class="field-input" placeholder="Ex: Pretendo test-drive em Maputo..."></textarea>
 
-            <button class="btn btn-primary full-btn" :disabled="checkoutLoading" @click="finalizeOrder">
-              {{ checkoutLoading ? 'A processar...' : 'Finalizar Compra / Reserva' }}
+            <button class="btn btn-primary full-btn" :disabled="checkoutLoading || !auth.isVerified" @click="finalizeOrder">
+              {{ !auth.isVerified ? 'Verifique o email para finalizar' : (checkoutLoading ? 'A processar...' : 'Finalizar Compra / Reserva') }}
             </button>
           </div>
         </div>

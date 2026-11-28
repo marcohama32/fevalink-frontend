@@ -3,6 +3,7 @@ import { RouterView, useRoute } from 'vue-router'
 import Navbar     from './components/Navbar.vue'
 import Footer     from './components/Footer.vue'
 import LoginModal from './components/LoginModal.vue'
+import VerificationBanner from './components/VerificationBanner.vue'
 import { computed } from 'vue'
 const route = useRoute()
 const isAdminPage = computed(() => route.name === 'admin')
@@ -12,6 +13,7 @@ const isAdminPage = computed(() => route.name === 'admin')
   <div class="app-layout" :class="{ 'admin-layout': isAdminPage }">
     <!-- Navbar Header -->
     <Navbar v-if="!isAdminPage" />
+    <VerificationBanner v-if="!isAdminPage" />
 
     <!-- Main View Contents -->
     <main class="main-content">

@@ -11,6 +11,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => Boolean(token.value && user.value))
   const isAdmin = computed(() => user.value?.role === 'admin')
+  const isVerified = computed(() => Boolean(user.value?.emailVerified && user.value?.status === 'active'))
 
   const setSession = (newToken, newUser) => {
     token.value = newToken
@@ -36,10 +37,14 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const register = async (name, email, password) => {
-    return apiFetch('/auth/register', {
+    const data = await apiFetch('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, email, password })
     })
+    if (data.token && data.user) {
+      setSession(data.token, data.user)
+    }
+    return data
   }
 
   const verifyOtp = async (email, code) => {
@@ -94,6 +99,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     isAuthenticated,
     isAdmin,
+    isVerified,
     login,
     register,
     verifyOtp,

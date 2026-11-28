@@ -75,8 +75,7 @@ const submit = async () => {
     } else if (tab.value === 'register') {
       if (!name.value.trim() || !email.value || !password.value) throw new Error('Preencha todos os campos.')
       const res = await auth.register(name.value, email.value, password.value)
-      info.value = res.message || 'Código OTP enviado para o seu email.'
-      tab.value = 'verify-otp'
+      finishAuth(res.user)
     } else if (tab.value === 'verify-otp') {
       if (!otpCode.value.trim()) throw new Error('Introduza o código OTP de 6 dígitos.')
       const user = await auth.verifyOtp(email.value, otpCode.value)

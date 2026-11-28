@@ -1,10 +1,11 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { apiFetch } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useCarsStore } from '../stores/cars'
 import { useClientStore } from '../stores/client'
+import VerificationBanner from '../components/VerificationBanner.vue'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
   RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X
@@ -19,6 +20,7 @@ const logout = () => { auth.logout(); client.clear(); router.push('/login') }
 const loading = ref(true)
 const error = ref('')
 const limitedMode = ref(false)
+const readOnly = computed(() => limitedMode.value || !auth.isVerified)
 const activeTab = ref('cars') // 'cars' | 'orders' | 'users' | 'top'
 
 const stats = ref({ totalCars: 0, totalClients: 0, totalOrders: 0, totalRevenue: 0 })
@@ -271,6 +273,7 @@ onMounted(loadOverview)
         <button class="admin-logout" @click="logout"><LogOut :size="17" /> Sair</button>
       </div>
     </header>
+    <VerificationBanner />
     <div class="admin-hero">
       <div class="container admin-hero-row">
         <div>
@@ -282,10 +285,10 @@ onMounted(loadOverview)
           <button class="btn btn-outline-light" @click="loadOverview" :disabled="loading">
             <RefreshCw :size="16" /> Atualizar
           </button>
-          <button v-if="!limitedMode" class="btn btn-primary" @click="openNewCarModal">
+          <button v-if="!readOnly" class="btn btn-primary" @click="openNewCarModal">
             <PlusCircle :size="16" /> Nova Viatura
           </button>
-          <button v-else class="btn btn-primary" disabled title="Requer ligação ao servidor"><PlusCircle :size="16" /> Nova Viatura</button>
+          <button v-else class="btn btn-primary" disabled title="Verifique o seu email para desbloquear"><PlusCircle :size="16" /> Nova Viatura</button>
         </div>
       </div>
     </div>
@@ -337,10 +340,10 @@ onMounted(loadOverview)
         </div>
         <div class="section-actions">
           <span class="admin-section-count">{{ { cars: cars.length, orders: orders.length, users: users.length, top: topSearched.length, messages: messages.length }[activeTab] }} registos</span>
-          <button v-if="activeTab === 'cars' && !limitedMode" class="btn btn-primary btn-sm" @click="openNewCarModal">
+          <button v-if="activeTab === 'cars' && !readOnly" class="btn btn-primary btn-sm" @click="openNewCarModal">
             <PlusCircle :size="15" /> Adicionar Viatura
           </button>
-          <button v-if="activeTab === 'users' && !limitedMode" class="btn btn-primary btn-sm" @click="openNewUserModal">
+          <button v-if="activeTab === 'users' && !readOnly" class="btn btn-primary btn-sm" @click="openNewUserModal">
             <PlusCircle :size="15" /> Novo Utilizador
           </button>
         </div>
@@ -378,16 +381,16 @@ onMounted(loadOverview)
                     class="pill-btn"
                     :class="{ 'is-featured': car.featured }"
                     @click="toggleFeatured(car)"
-                    :disabled="limitedMode"
+                    :disabled="readOnly"
                   >
                     <Star :size="14" /> {{ car.featured ? 'Em Destaque' : 'Normal' }}
                   </button>
                 </td>
                 <td class="actions-cell">
-                  <button class="icon-edit" @click="openEditCarModal(car)" :disabled="limitedMode" title="Editar">
+                  <button class="icon-edit" @click="openEditCarModal(car)" :disabled="readOnly" title="Editar">
                     <Pencil :size="15" />
                   </button>
-                  <button class="icon-danger" @click="deleteCar(car)" :disabled="limitedMode" title="Apagar">
+                  <button class="icon-danger" @click="deleteCar(car)" :disabled="readOnly" title="Apagar">
                     <Trash2 :size="16" />
                   </button>
                 </td>
@@ -427,6 +430,7 @@ onMounted(loadOverview)
                   <select
                     class="status-select"
                     :value="order.status"
+                    :disabled="readOnly"
                     @change="updateOrderStatus(order, $event.target.value)"
                   >
                     <option value="pending">Pendente</option>
@@ -475,13 +479,13 @@ onMounted(loadOverview)
                 </td>
                 <td>{{ formatDate(u.createdAt) }}</td>
                 <td class="actions-cell">
-                  <button class="icon-edit" @click="openEditUserModal(u)" title="Editar">
+                  <button class="icon-edit" @click="openEditUserModal(u)" :disabled="readOnly" title="Editar">
                     <Pencil :size="15" />
                   </button>
                   <button
                     class="icon-danger"
                     @click="deleteUser(u)"
-                    :disabled="u.id === auth.user?.id"
+                    :disabled="readOnly || u.id === auth.user?.id"
                     title="Apagar"
                   >
                     <Trash2 :size="16" />
@@ -537,6 +541,7 @@ onMounted(loadOverview)
                   <button
                     v-if="!msg.read"
                     class="pill-btn"
+                    :disabled="readOnly"
                     @click="apiFetch(`/admin/messages/${msg.id}/read`, { method: 'PATCH' }).then(() => { msg.read = true })"
                   >
                     Marcar lida

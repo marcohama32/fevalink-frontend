@@ -51,8 +51,7 @@ const login = async () => {
     } else if (mode.value === 'register') {
       if (!name.value.trim() || !email.value || !password.value) throw new Error('Preencha todos os campos.')
       const res = await auth.register(name.value, email.value, password.value)
-      info.value = res.message || 'Código OTP enviado para o seu email.'
-      mode.value = 'verify-otp'
+      finishAuth(res.user)
     } else if (mode.value === 'verify-otp') {
       const user = await auth.verifyOtp(email.value, otpCode.value)
       finishAuth(user)
