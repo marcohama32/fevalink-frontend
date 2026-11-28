@@ -17,6 +17,13 @@ const auth = useAuthStore()
 const client = useClientStore()
 const isMenuOpen = ref(false)
 
+const handleSearchClick = async () => {
+  await router.push('/cars')
+  setTimeout(() => {
+    document.getElementById('filter-search-input')?.focus()
+  }, 150)
+}
+
 const handleLogout = () => {
   auth.logout()
   client.clear()
@@ -96,7 +103,7 @@ const toggleMenu = () => {
 
         <!-- Right Side Icons & CTA Button -->
         <div class="nav-right-actions">
-          <button class="nav-action-btn" aria-label="Pesquisar" id="nav-action-search">
+          <button class="nav-action-btn" @click="handleSearchClick" aria-label="Pesquisar" id="nav-action-search">
             <Search :size="18" />
           </button>
           

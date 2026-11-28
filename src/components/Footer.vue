@@ -1,7 +1,32 @@
 <script setup>
+import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { apiFetch } from '../services/api'
 
 const year = new Date().getFullYear()
+const newsletterEmail = ref('')
+const nlLoading = ref(false)
+const nlMessage = ref('')
+const nlError = ref('')
+
+const subscribeNewsletter = async () => {
+  nlMessage.value = ''
+  nlError.value = ''
+  if (!newsletterEmail.value.trim()) return
+  nlLoading.value = true
+  try {
+    const res = await apiFetch('/newsletter', {
+      method: 'POST',
+      body: JSON.stringify({ email: newsletterEmail.value })
+    })
+    nlMessage.value = res.message || 'Subscrição confirmada!'
+    newsletterEmail.value = ''
+  } catch (err) {
+    nlError.value = err.message || 'Não foi possível subscrever.'
+  } finally {
+    nlLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -24,16 +49,21 @@ const year = new Date().getFullYear()
       <div class="nl-content">
         <h3 class="nl-title">Newsletter</h3>
         <p class="nl-desc">Subscreva e fique a par das melhores ofertas de viaturas em Moçambique.</p>
-        <form @submit.prevent class="nl-form">
+        <form @submit.prevent="subscribeNewsletter" class="nl-form">
           <input
+            v-model="newsletterEmail"
             type="email"
             placeholder="O seu e-mail.."
             class="nl-input"
             id="footer-newsletter-email"
             required
           />
-          <button type="submit" class="nl-btn" id="footer-newsletter-submit">Subscrever</button>
+          <button type="submit" class="nl-btn" :disabled="nlLoading" id="footer-newsletter-submit">
+            {{ nlLoading ? 'A enviar...' : 'Subscrever' }}
+          </button>
         </form>
+        <p v-if="nlMessage" style="color:#059669;font-size:0.85rem;font-weight:600;margin-top:8px;">{{ nlMessage }}</p>
+        <p v-if="nlError" style="color:#dc2626;font-size:0.85rem;font-weight:600;margin-top:8px;">{{ nlError }}</p>
       </div>
     </div>
 
