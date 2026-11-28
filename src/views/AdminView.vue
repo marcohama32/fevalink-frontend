@@ -31,7 +31,8 @@ const adminTabRoutes = {
   orders: '/admin/compras',
   users: '/admin/utilizadores',
   top: '/admin/pesquisas',
-  messages: '/admin/mensagens'
+  messages: '/admin/mensagens',
+  blog: '/admin/blog'
 }
 const setTab = (tab) => {
   router.push(adminTabRoutes[tab] || '/admin/viaturas')
@@ -44,6 +45,7 @@ const pendingOrdersCount = computed(() => orders.value.filter((o) => o.status ==
 const users = ref([])
 const topSearched = ref([])
 const messages = ref([])
+const blogPosts = ref([])
 
 // ─── Cars CRUD Modal ─────────────────────────────────────────
 const showCarModal = ref(false)
@@ -276,6 +278,102 @@ const deleteUser = (u) => {
   })
 }
 
+// ─── Blog CRUD Modal ─────────────────────────────────────────
+const showBlogModal = ref(false)
+const editingBlogId = ref(null)
+const blogSaving = ref(false)
+const blogFormError = ref('')
+const blogCategories = ['Guias de Compra', 'Manutenção', 'Mercado', 'Financiamento', 'Segurança', 'Dicas']
+const emptyBlogForm = () => ({
+  title: '', category: 'Guias de Compra', excerpt: '', content: '',
+  image: '/images/transparent/red_sedan.png', readTime: '5 min',
+  date: new Date().toLocaleDateString('pt-MZ', { day: '2-digit', month: 'short', year: 'numeric' }),
+  published: true
+})
+const blogForm = ref(emptyBlogForm())
+
+const openNewBlogModal = () => {
+  editingBlogId.value = null
+  blogForm.value = emptyBlogForm()
+  blogFormError.value = ''
+  showBlogModal.value = true
+}
+
+const openEditBlogModal = (post) => {
+  editingBlogId.value = post.id
+  blogForm.value = {
+    title: post.title, category: post.category, excerpt: post.excerpt,
+    content: post.content || post.excerpt, image: post.image,
+    readTime: post.readTime || '5 min', date: post.date || '', published: Boolean(post.published)
+  }
+  blogFormError.value = ''
+  showBlogModal.value = true
+}
+
+const handleBlogImageUpload = async (e) => {
+  const files = e.target.files
+  if (!files || !files.length) return
+  try {
+    const [img] = await compressImageFiles(files, 1)
+    if (img) blogForm.value.image = img
+  } catch (err) {
+    blogFormError.value = err.message || 'Erro ao carregar imagem.'
+  } finally {
+    e.target.value = ''
+  }
+}
+
+const saveBlogPost = async () => {
+  blogSaving.value = true
+  blogFormError.value = ''
+  try {
+    if (editingBlogId.value) {
+      const data = await apiFetch(`/admin/blog/${editingBlogId.value}`, {
+        method: 'PATCH',
+        body: JSON.stringify(blogForm.value)
+      })
+      const idx = blogPosts.value.findIndex((p) => p.id === editingBlogId.value)
+      if (idx > -1) blogPosts.value[idx] = data.post
+    } else {
+      const data = await apiFetch('/admin/blog', {
+        method: 'POST',
+        body: JSON.stringify(blogForm.value)
+      })
+      blogPosts.value.unshift(data.post)
+    }
+    showBlogModal.value = false
+  } catch (err) {
+    blogFormError.value = err.message || 'Erro ao guardar artigo.'
+  } finally {
+    blogSaving.value = false
+  }
+}
+
+const toggleBlogPublished = async (post) => {
+  if (readOnly.value) return
+  try {
+    const data = await apiFetch(`/admin/blog/${post.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ published: !post.published })
+    })
+    post.published = data.post.published
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
+const deleteBlogPost = (post) => {
+  if (readOnly.value) return
+  openConfirmModal({
+    title: 'Apagar Artigo',
+    message: `Tem a certeza que pretende apagar o artigo "${post.title}"?`,
+    action: async () => {
+      await apiFetch(`/admin/blog/${post.id}`, { method: 'DELETE' })
+      blogPosts.value = blogPosts.value.filter((p) => p.id !== post.id)
+    }
+  })
+}
+
 const formatPrice = (v) =>
   new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
     .format(Number(v || 0))
@@ -296,6 +394,7 @@ const loadOverview = async () => {
     users.value = data.users || []
     topSearched.value = data.topSearched || []
     messages.value = data.messages || []
+    blogPosts.value = data.blogPosts || []
   } catch (err) {
     error.value = err.message || 'Erro ao carregar painel administrativo.'
     limitedMode.value = true
@@ -507,6 +606,7 @@ onMounted(() => {
           stats.value = data.stats
           orders.value = data.orders || []
           messages.value = data.messages || []
+    blogPosts.value = data.blogPosts || []
         })
         .catch(() => {})
     }
@@ -540,6 +640,7 @@ watch(() => auth.isVerified, (verified) => {
           <button :class="{ active: activeTab === 'users' }" @click="setTab('users')"><Users :size="17" /> Utilizadores</button>
           <button :class="{ active: activeTab === 'top' }" @click="setTab('top')"><TrendingUp :size="17" /> Pesquisas</button>
           <button :class="{ active: activeTab === 'messages' }" @click="setTab('messages')"><Mail :size="17" /> Mensagens</button>
+          <button :class="{ active: activeTab === 'blog' }" @click="setTab('blog')"><FileText :size="17" /> Blog</button>
         </nav>
         <button class="admin-logout" @click="logout"><LogOut :size="17" /> Sair</button>
       </div>
@@ -615,15 +716,18 @@ watch(() => auth.isVerified, (verified) => {
       <div v-if="!loading" class="admin-section-heading">
         <div>
           <span>GESTÃO</span>
-          <h2>{{ { cars: 'Viaturas', orders: 'Compras e reservas', users: 'Utilizadores', top: 'Mais pesquisados', messages: 'Mensagens' }[activeTab] }}</h2>
+          <h2>{{ { cars: 'Viaturas', orders: 'Compras e reservas', users: 'Utilizadores', top: 'Mais pesquisados', messages: 'Mensagens', blog: 'Artigos do Blog' }[activeTab] }}</h2>
         </div>
         <div class="section-actions">
-          <span class="admin-section-count">{{ { cars: cars.length, orders: orders.length, users: users.length, top: topSearched.length, messages: messages.length }[activeTab] }} registos</span>
+          <span class="admin-section-count">{{ { cars: cars.length, orders: orders.length, users: users.length, top: topSearched.length, messages: messages.length, blog: blogPosts.length }[activeTab] }} registos</span>
           <button v-if="activeTab === 'cars' && !readOnly" class="btn btn-primary btn-sm" @click="openNewCarModal">
             <PlusCircle :size="15" /> Adicionar Viatura
           </button>
           <button v-if="activeTab === 'users' && !readOnly" class="btn btn-primary btn-sm" @click="openNewUserModal">
             <PlusCircle :size="15" /> Novo Utilizador
+          </button>
+          <button v-if="activeTab === 'blog' && !readOnly" class="btn btn-primary btn-sm" @click="openNewBlogModal">
+            <PlusCircle :size="15" /> Novo Artigo
           </button>
         </div>
       </div>
@@ -859,6 +963,100 @@ watch(() => auth.isVerified, (verified) => {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <!-- Tab: Blog -->
+      <div v-else-if="!loading && activeTab === 'blog'" class="panel-card">
+        <p v-if="limitedMode" class="empty-msg">Blog indisponível sem ligação ao servidor.</p>
+        <p v-else-if="blogPosts.length === 0" class="empty-msg">Ainda não existem artigos no blog.</p>
+        <div v-else class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Artigo</th>
+                <th>Categoria</th>
+                <th>Data</th>
+                <th>Estado</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="post in blogPosts" :key="post.id">
+                <td class="car-cell">
+                  <img :src="post.image" :alt="post.title" class="thumb" />
+                  <div>
+                    <strong>{{ post.title }}</strong>
+                    <small>{{ post.readTime }}</small>
+                  </div>
+                </td>
+                <td><span class="role-badge role-user">{{ post.category }}</span></td>
+                <td>{{ post.date }}</td>
+                <td>
+                  <button
+                    class="role-badge"
+                    style="border:0;cursor:pointer;"
+                    :class="post.published ? 'status-active' : 'status-pending'"
+                    :disabled="readOnly"
+                    @click="toggleBlogPublished(post)"
+                  >
+                    {{ post.published ? 'Publicado' : 'Rascunho' }}
+                  </button>
+                </td>
+                <td class="actions-cell">
+                  <button class="icon-edit" @click="openEditBlogModal(post)" :disabled="readOnly" title="Editar">
+                    <Pencil :size="15" />
+                  </button>
+                  <button class="icon-danger" @click="deleteBlogPost(post)" :disabled="readOnly" title="Apagar">
+                    <Trash2 :size="16" />
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Blog CRUD -->
+    <div v-if="showBlogModal" class="crud-backdrop" @click.self="showBlogModal = false">
+      <div class="crud-modal">
+        <div class="crud-modal-head">
+          <h3>{{ editingBlogId ? 'Editar Artigo' : 'Novo Artigo do Blog' }}</h3>
+          <button class="crud-close" @click="showBlogModal = false"><X :size="18" /></button>
+        </div>
+        <div v-if="blogFormError" class="admin-error">{{ blogFormError }}</div>
+        <form @submit.prevent="saveBlogPost" class="crud-form">
+          <label>Título *<input v-model="blogForm.title" required /></label>
+          <div class="crud-grid">
+            <label>Categoria
+              <select v-model="blogForm.category">
+                <option v-for="cat in blogCategories" :key="cat" :value="cat">{{ cat }}</option>
+              </select>
+            </label>
+            <label>Tempo de leitura<input v-model="blogForm.readTime" placeholder="5 min" /></label>
+            <label>Data<input v-model="blogForm.date" placeholder="Ex: 28 Nov 2026" /></label>
+            <label>Imagem (Pré-definida)
+              <select v-model="blogForm.image">
+                <option v-for="img in carImageOptions" :key="img.value" :value="img.value">{{ img.label }}</option>
+              </select>
+            </label>
+          </div>
+          <div class="upload-box">
+            <label class="upload-trigger">
+              <Upload :size="16" /> Ou carregar foto de capa
+              <input type="file" accept="image/*" hidden @change="handleBlogImageUpload" />
+            </label>
+          </div>
+          <label>Resumo *<textarea v-model="blogForm.excerpt" rows="2" required></textarea></label>
+          <label>Conteúdo Completo<textarea v-model="blogForm.content" rows="5"></textarea></label>
+          <label class="crud-check"><input type="checkbox" v-model="blogForm.published" /> Artigo publicado (visível em /blog)</label>
+          <div class="crud-actions">
+            <button type="button" class="btn btn-outline" @click="showBlogModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary" :disabled="blogSaving">
+              {{ blogSaving ? 'A guardar...' : 'Guardar Artigo' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 

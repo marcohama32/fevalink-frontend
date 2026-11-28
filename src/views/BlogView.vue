@@ -1,28 +1,37 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { apiFetch } from '../services/api'
+import { Search, ArrowRight, X } from '@lucide/vue'
 
-const posts = [
-  { id: 1, category: 'Guias de Compra', title: 'Como escolher a sua primeira viatura em Moçambique', excerpt: 'Dicas práticas para quem compra um carro pela primeira vez: o que verificar, onde comprar com segurança e como avaliar o preço justo de mercado.', date: '10 Jun 2025', readTime: '5 min', image: '/images/transparent/red_sedan.png' },
-  { id: 2, category: 'Manutenção',      title: '10 cuidados essenciais para manter o seu carro em boas condições', excerpt: 'Pequenos hábitos que prolongam a vida do seu veículo e evitam custos desnecessários no longo prazo.', date: '5 Jun 2025', readTime: '4 min', image: '/images/transparent/hilux.png' },
-  { id: 3, category: 'Mercado',         title: 'Quais as marcas mais vendidas em Moçambique em 2025?', excerpt: 'Análise das tendências do mercado automóvel moçambicano e as marcas que dominam as vendas.', date: '28 Mai 2025', readTime: '6 min', image: '/images/transparent/black_bmw.png' },
-  { id: 4, category: 'Financiamento',   title: 'Guia de financiamento automóvel: o que saber antes de pedir crédito', excerpt: 'Tudo o que precisa de saber sobre taxas de juro, prazos, seguros e as melhores opções disponíveis no mercado moçambicano.', date: '20 Mai 2025', readTime: '7 min', image: '/images/transparent/silver_gle.png' },
-  { id: 5, category: 'Segurança',       title: 'Como verificar se um carro tem histórico de acidente', excerpt: 'O que procurar na inspeção, quais documentos pedir e como a myfeva garante a transparência do histórico de cada viatura.', date: '15 Mai 2025', readTime: '5 min', image: '/images/transparent/white_prado.png' },
-  { id: 6, category: 'Dicas',           title: 'Os melhores SUVs para estradas nacionais em Moçambique', excerpt: 'Uma seleção dos SUVs e 4x4 mais robustos e adequados às condições das estradas nacionais moçambicanas.', date: '8 Mai 2025', readTime: '4 min', image: '/images/transparent/ford_ranger.png' },
-  { id: 7, category: 'Guias de Compra', title: 'Diesel ou Gasolina? O que escolher em Moçambique', excerpt: 'Comparação prática entre motores a diesel e gasolina: consumo, manutenção e adequação às estradas moçambicanas.', date: '1 Mai 2025', readTime: '5 min', image: '/images/transparent/mercedes.png' },
-  { id: 8, category: 'Mercado',         title: 'O mercado de carros em segunda mão em 2025: tendências e previsões', excerpt: 'Análise detalhada do mercado de viaturas usadas: quais marcas desvalorizam mais rápido e onde encontrar as melhores oportunidades.', date: '22 Abr 2025', readTime: '8 min', image: '/images/transparent/red_suv.png' },
-  { id: 9, category: 'Manutenção',      title: 'Guia completo de revisões: quando e onde fazer a manutenção', excerpt: 'Calendário de manutenção preventiva para os modelos mais populares em Moçambique, com custos estimados.', date: '15 Abr 2025', readTime: '6 min', image: '/images/transparent/vitz.png' },
-]
+const posts = ref([])
+const loading = ref(true)
 
 const categories    = ['Todos', 'Guias de Compra', 'Manutenção', 'Mercado', 'Financiamento', 'Segurança', 'Dicas']
 const activeCategory = ref('Todos')
+const searchQuery = ref('')
+const selectedPost = ref(null)
+
+const loadPosts = async () => {
+  loading.value = true
+  try {
+    const data = await apiFetch('/blog')
+    posts.value = Array.isArray(data?.posts) ? data.posts : []
+  } catch {
+    posts.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadPosts)
 
 const setCategory = (cat) => { activeCategory.value = cat }
 
-const filteredPosts = computed(() =>
-  activeCategory.value === 'Todos'
-    ? posts
-    : posts.filter(p => p.category === activeCategory.value)
-)
+const filteredPosts = computed(() => posts.value.filter(p => {
+  const matchesCategory = activeCategory.value === 'Todos' || p.category === activeCategory.value
+  const term = searchQuery.value.trim().toLocaleLowerCase('pt-MZ')
+  return matchesCategory && (!term || `${p.title} ${p.excerpt} ${p.category}`.toLocaleLowerCase('pt-MZ').includes(term))
+}))
 
 const featuredPost = computed(() => filteredPosts.value[0] ?? null)
 const gridPosts    = computed(() => filteredPosts.value.slice(1))
@@ -34,13 +43,21 @@ const gridPosts    = computed(() => filteredPosts.value.slice(1))
     <!-- Hero -->
     <div class="bl-hero">
       <div class="container bl-hero-content">
-        <span class="bl-eyebrow">Blog myfeva</span>
-        <h1 class="bl-hero-title">Conhecimento que acelera a sua compra</h1>
-        <p class="bl-hero-sub">Guias, dicas e análises do mercado automóvel moçambicano.</p>
+        <div class="bl-hero-copy">
+          <span class="bl-eyebrow">BLOG MYFEVA</span>
+          <h1 class="bl-hero-title">Mais conhecimento.<br><em>Melhores decisões.</em></h1>
+          <p class="bl-hero-sub">Guias e dicas para explorar o mundo automóvel em Moçambique com mais confiança.</p>
+        </div>
+        <div class="bl-hero-art" aria-hidden="true"><div class="bl-hero-circle"></div><img src="/images/transparent/red_sedan.png" alt="" /></div>
       </div>
     </div>
 
     <div class="container bl-main">
+
+      <div class="bl-toolbar">
+        <div><span class="bl-toolbar-kicker">EXPLORE OS TEMAS</span><h2>Artigos e guias</h2></div>
+        <label class="bl-search"><Search :size="18" /><input v-model="searchQuery" type="search" placeholder="Pesquisar artigos..." aria-label="Pesquisar artigos" /></label>
+      </div>
 
       <!-- Category pills -->
       <div class="bl-cats">
@@ -62,15 +79,15 @@ const gridPosts    = computed(() => filteredPosts.value.slice(1))
           <strong>{{ activeCategory }}</strong> —
           <button class="bl-clear-btn" @click="setCategory('Todos')">Ver todos</button>
         </span>
-        <span v-else>{{ posts.length }} artigos publicados</span>
+        <span v-else>{{ filteredPosts.length }} artigos</span>
       </p>
 
       <!-- Empty state -->
       <div v-if="!featuredPost" class="bl-empty">
-        <div class="bl-empty-icon">📰</div>
-        <h3>Nenhum artigo nesta categoria</h3>
-        <p>Brevemente teremos conteúdo sobre <strong>{{ activeCategory }}</strong>.</p>
-        <button class="bl-cat-pill active" @click="setCategory('Todos')">Ver todos os artigos</button>
+        <div class="bl-empty-icon"><Search :size="28" /></div>
+        <h3>Nenhum resultado encontrado</h3>
+        <p>Experimente outra palavra ou categoria.</p>
+        <button class="bl-cat-pill active" @click="setCategory('Todos'); searchQuery = ''">Limpar filtros</button>
       </div>
 
       <template v-else>
@@ -86,10 +103,8 @@ const gridPosts    = computed(() => filteredPosts.value.slice(1))
               <p class="bl-featured-excerpt">{{ featuredPost.excerpt }}</p>
               <div class="bl-meta">
                 <span>{{ featuredPost.date }}</span>
-                <span>·</span>
-                <span>{{ featuredPost.readTime }} de leitura</span>
               </div>
-              <a href="#" class="bl-read-btn" id="blog-featured-read-btn">Ler Artigo →</a>
+              <button type="button" class="bl-read-btn" id="blog-featured-read-btn" @click="selectedPost = featuredPost">Ler resumo <ArrowRight :size="17" /></button>
             </div>
           </div>
         </Transition>
@@ -106,13 +121,21 @@ const gridPosts    = computed(() => filteredPosts.value.slice(1))
               <p class="bl-card-excerpt">{{ post.excerpt }}</p>
               <div class="bl-card-meta">
                 <span>{{ post.date }}</span>
-                <a href="#" class="bl-card-link">Ler →</a>
+                <button type="button" class="bl-card-link" @click="selectedPost = post">Ler resumo <ArrowRight :size="15" /></button>
               </div>
             </div>
           </article>
         </TransitionGroup>
       </template>
 
+    </div>
+
+    <div v-if="selectedPost" class="bl-modal-backdrop" @click.self="selectedPost = null">
+      <article class="bl-modal" role="dialog" aria-modal="true" :aria-label="selectedPost.title">
+        <button class="bl-modal-close" @click="selectedPost = null" aria-label="Fechar"><X :size="20" /></button>
+        <img :src="selectedPost.image" :alt="selectedPost.title" />
+        <div class="bl-modal-content"><span class="bl-tag">{{ selectedPost.category }}</span><h2>{{ selectedPost.title }}</h2><p class="bl-modal-meta">{{ selectedPost.date }} · {{ selectedPost.readTime }}</p><p style="white-space:pre-line;">{{ selectedPost.content || selectedPost.excerpt }}</p></div>
+      </article>
     </div>
 
   </div>
@@ -184,4 +207,60 @@ const gridPosts    = computed(() => filteredPosts.value.slice(1))
 .bl-card-enter-from { opacity: 0; transform: scale(0.94) translateY(12px); }
 .bl-card-leave-to   { opacity: 0; transform: scale(0.96); }
 .bl-card-move { transition: transform 0.32s ease; }
+
+/* Editorial layout */
+.blog-page { background: #f6f9fe; }
+.blog-page .bl-hero { height: auto; min-height: 0; padding: 74px 0 60px; background: linear-gradient(115deg, #e9f3ff, #f8fbff 62%, #fff3e5); }
+.bl-hero-content { display: grid; grid-template-columns: 1.1fr .9fr; gap: 35px; align-items: center; }
+.bl-eyebrow { display: inline-flex; width: fit-content; padding: 8px 13px; border: 1px solid #dce9f8; background: #fff; border-radius: 99px; color: #0757cb; margin-bottom: 22px; }
+.bl-hero-title { font-size: clamp(2.8rem, 5vw, 4.8rem); line-height: 1.04; letter-spacing: -.055em; max-width: 690px; margin-bottom: 20px; }
+.bl-hero-title em { font-style: normal; color: #0757cb; }
+.bl-hero-sub { max-width: 590px; color: #536783; font-size: 1.05rem; line-height: 1.75; }
+.bl-hero-art { position: relative; min-height: 310px; display: flex; align-items: center; }
+.bl-hero-circle { position: absolute; right: 3%; top: -4%; width: 70%; aspect-ratio: 1; background: radial-gradient(circle at 30% 30%, #5095f2, #0757cb 75%); border-radius: 50%; box-shadow: 0 30px 60px rgba(7,87,203,.18); }
+.bl-hero-art img { position: relative; width: 110%; max-width: none; margin-left: -7%; filter: drop-shadow(0 24px 22px rgba(8,30,67,.23)); }
+.bl-main { padding-top: 64px; padding-bottom: 100px; }
+.bl-toolbar { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin-bottom: 26px; }
+.bl-toolbar-kicker { color: #0757cb; font-size: .7rem; font-weight: 800; letter-spacing: .15em; }
+.bl-toolbar h2 { font-size: clamp(1.8rem, 3vw, 2.5rem); letter-spacing: -.04em; margin-top: 5px; }
+.bl-search { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #dce6f3; border-radius: 12px; padding: 0 14px; min-width: 270px; height: 46px; color: #6882a2; }
+.bl-search:focus-within { border-color: #0757cb; box-shadow: 0 0 0 3px rgba(7,87,203,.11); }
+.bl-search input { border: 0; outline: 0; width: 100%; min-width: 0; background: transparent; font: inherit; font-size: .9rem; color: #10213e; }
+.bl-cats { margin-bottom: 24px; gap: 9px; }
+.bl-cat-pill { border-radius: 10px; padding: 9px 15px; color: #526985; background: #fff; font-weight: 700; }
+.bl-cat-pill:hover, .bl-cat-pill.active { background: #0757cb; border-color: #0757cb; color: #fff; }
+.bl-count { margin: 0 0 20px; color: #6b7f99; }
+.bl-featured { grid-template-columns: 1fr 1fr; gap: 0; border-radius: 22px; margin-bottom: 34px; box-shadow: 0 18px 38px rgba(10,44,90,.07); }
+.bl-featured-img-wrap { height: 390px; background: radial-gradient(circle at 50% 55%, #fff, #dceaff); }
+.bl-featured-img { width: 90%; height: 90%; mix-blend-mode: normal; filter: drop-shadow(0 18px 18px rgba(10,44,90,.16)); }
+.bl-featured-info { padding: clamp(28px, 4vw, 56px); align-items: flex-start; }
+.bl-tag { background: #eaf3ff; color: #0757cb; }
+.bl-featured-title { font-size: clamp(1.55rem, 2.5vw, 2.25rem); line-height: 1.15; letter-spacing: -.03em; }
+.bl-featured-excerpt { color: #596e89; font-size: .95rem; }
+.bl-meta { color: #7588a1; }
+.bl-read-btn { border: 0; border-radius: 11px; cursor: pointer; display: inline-flex; gap: 9px; align-items: center; margin-top: 12px; }
+.bl-grid { gap: 20px; }
+.bl-card { border-radius: 18px; box-shadow: 0 10px 30px rgba(10,44,90,.05); }
+.bl-card-img-wrap { height: 205px; background: radial-gradient(circle at 50% 55%, #fff, #e5f0ff); }
+.bl-card-img { width: 88%; height: 88%; mix-blend-mode: normal; filter: drop-shadow(0 12px 14px rgba(10,44,90,.13)); }
+.bl-card-tag { background: #0757cb; padding: 6px 10px; }
+.bl-card-body { padding: 23px; min-height: 225px; }
+.bl-card-title { font-size: 1.08rem; line-height: 1.3; }
+.bl-card-excerpt { color: #667a93; font-size: .86rem; }
+.bl-card-meta { margin-top: auto; color: #71859e; }
+.bl-card-link { border: 0; background: none; color: #0757cb; font: inherit; font-weight: 750; display: inline-flex; gap: 5px; align-items: center; cursor: pointer; white-space: nowrap; }
+.bl-card-link:hover { text-decoration: none; color: #f5820b; }
+.bl-empty-icon { width: 60px; height: 60px; display: grid; place-items: center; background: #eaf3ff; color: #0757cb; border-radius: 18px; }
+.bl-modal-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(7,19,41,.65); display: grid; place-items: center; padding: 20px; }
+.bl-modal { width: min(100%, 590px); max-height: 90vh; overflow-y: auto; background: #fff; border-radius: 22px; position: relative; box-shadow: 0 30px 80px rgba(0,0,0,.25); }
+.bl-modal > img { width: 100%; height: 235px; object-fit: contain; background: #eaf3ff; padding: 15px; }
+.bl-modal-close { position: absolute; top: 15px; right: 15px; border: 0; background: #fff; color: #10213e; border-radius: 50%; width: 38px; height: 38px; display: grid; place-items: center; cursor: pointer; box-shadow: 0 5px 15px rgba(10,44,90,.12); }
+.bl-modal-content { padding: 28px; }
+.bl-modal-content h2 { font-size: 1.7rem; letter-spacing: -.035em; margin: 13px 0; }
+.bl-modal-content > p { line-height: 1.7; margin-top: 15px; }
+.bl-modal-meta { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: #71859e; }
+.bl-modal-note { border-top: 1px solid #e2eaf5; padding-top: 15px; font-size: .83rem; color: #72859d; }
+@media (max-width: 900px) { .bl-hero-content { grid-template-columns: 1fr; } .bl-hero-art { max-width: 580px; width: 100%; margin: auto; } .bl-hero-circle { width: 55%; right: 22%; } }
+@media (max-width: 760px) { .blog-page .bl-hero { padding: 56px 0 35px; } .bl-hero-art { min-height: 220px; } .bl-toolbar { flex-direction: column; align-items: stretch; } .bl-search { min-width: 0; } .bl-featured { grid-template-columns: 1fr; } .bl-featured-img-wrap { height: 270px; } .bl-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 560px) { .bl-hero-title { font-size: 2.65rem; } .bl-main { padding-top: 48px; } .bl-grid { grid-template-columns: 1fr; } .bl-cats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; } .bl-cat-pill { flex-shrink: 0; } }
 </style>
