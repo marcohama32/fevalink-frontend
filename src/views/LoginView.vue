@@ -21,7 +21,7 @@ const mode = ref('login') // 'login' | 'register' | 'verify-otp' | 'forgot' | 'r
 const fbLoading = ref(false)
 const googleLoading = ref(false)
 const FACEBOOK_APP_ID = import.meta.env.VITE_FACEBOOK_APP_ID || '2930970287288392'
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '858933079985-elsthkiovhiqg79jvgpmi24mop9o2j0h.apps.googleusercontent.com'
 
 let googleSdkPromise = null
 const loadGoogleSdk = () => {
