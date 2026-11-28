@@ -147,6 +147,9 @@ const saveUser = async () => {
       })
       users.value.unshift(data.user)
       stats.value.totalClients = users.value.filter((u) => u.role !== 'admin').length
+      if (data.emailSent === false) {
+        alert(`Utilizador criado como Pendente, mas o email OTP não foi enviado: ${data.emailError || 'Verifique o SMTP no Render.'}`)
+      }
     }
     showUserModal.value = false
   } catch (err) {
@@ -450,6 +453,7 @@ onMounted(loadOverview)
                 <th>Email</th>
                 <th>Telefone</th>
                 <th>Perfil</th>
+                <th>Estado</th>
                 <th>Registado em</th>
                 <th>Ações</th>
               </tr>
@@ -462,6 +466,11 @@ onMounted(loadOverview)
                 <td>
                   <span class="role-badge" :class="u.role === 'admin' ? 'role-admin' : 'role-user'">
                     {{ u.role === 'admin' ? 'Administrador' : 'Cliente' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="role-badge" :class="u.status === 'active' ? 'status-active' : 'status-pending'">
+                    {{ u.status === 'active' ? 'Ativo' : 'Pendente' }}
                   </span>
                 </td>
                 <td>{{ formatDate(u.createdAt) }}</td>
@@ -729,6 +738,8 @@ onMounted(loadOverview)
 .role-badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
 .role-admin { background: rgba(245,130,11,0.15); color: var(--primary); }
 .role-user { background: rgba(7,87,203,0.12); color: var(--secondary); }
+.status-active { background: #d1fae5; color: #065f46; }
+.status-pending { background: #fef3c7; color: #92400e; }
 
 .top-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
 .top-item { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--border-card); border-radius: 12px; transition: transform 0.15s; }
