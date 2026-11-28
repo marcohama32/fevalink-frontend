@@ -140,6 +140,7 @@ const specColumns = computed(() => car.value ? [
 </script>
 
 <template>
+  <div class="car-details-root">
   <!-- ─── NOT FOUND ─────────────────────────────────────────── -->
   <div v-if="!car" class="not-found-page">
     <h2>Viatura não encontrada</h2>
@@ -315,6 +316,7 @@ const specColumns = computed(() => car.value ? [
       </section>
     </div>
   </template>
+  </div>
 </template>
 
 <style scoped>
