@@ -6,9 +6,10 @@ import { useAuthStore } from '../stores/auth'
 import { useCarsStore } from '../stores/cars'
 import { useClientStore } from '../stores/client'
 import VerificationBanner from '../components/VerificationBanner.vue'
+import { compressImageFiles } from '../utils/imageUpload'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
-  RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X
+  RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload
 } from '@lucide/vue'
 
 const auth = useAuthStore()
@@ -51,6 +52,7 @@ const emptyCarForm = () => ({
   title: '', make: '', model: '', year: new Date().getFullYear(),
   price: '', mileage: 0, transmission: 'Automática', fuel: 'Gasolina',
   color: '', location: 'Maputo', image: '/images/transparent/hilux.png',
+  images: [],
   category: 'Sedan', active: true,
   condition: 'Importado Recém-chegado', steering: 'Direita (RHD)',
   engine: '', sellerName: 'FevaLink Stand', sellerPhone: '+258 84 000 0000',
@@ -73,6 +75,7 @@ const openEditCarModal = (car) => {
     mileage: car.mileage || 0, transmission: car.transmission || 'Automática',
     fuel: car.fuel || 'Gasolina', color: car.color || '',
     location: car.location || 'Maputo', image: car.image || '/images/transparent/vitz.png',
+    images: Array.isArray(car.images) && car.images.length ? [...car.images] : [car.image || '/images/transparent/vitz.png'],
     category: car.category || 'Sedan', active: car.active !== false,
     condition: car.condition || 'Usado de Moçambique', steering: car.steering || 'Direita (RHD)',
     engine: car.engine || '', sellerName: car.sellerName || '',
@@ -81,6 +84,28 @@ const openEditCarModal = (car) => {
   }
   carFormError.value = ''
   showCarModal.value = true
+}
+
+const handleCarImagesUpload = async (e) => {
+  const files = e.target.files
+  if (!files || files.length === 0) return
+  try {
+    const compressed = await compressImageFiles(files, 6)
+    const merged = [...(carForm.value.images || []), ...compressed].slice(0, 6)
+    carForm.value.images = merged
+    carForm.value.image = merged[0]
+  } catch (err) {
+    carFormError.value = err.message || 'Erro ao processar fotos.'
+  } finally {
+    e.target.value = ''
+  }
+}
+
+const removeCarImage = (index) => {
+  carForm.value.images.splice(index, 1)
+  if (carForm.value.images.length > 0) {
+    carForm.value.image = carForm.value.images[0]
+  }
 }
 
 const saveCar = async () => {
@@ -642,14 +667,26 @@ watch(() => auth.isVerified, (verified) => {
                 <option>Novo</option>
               </select>
             </label>
-            <label>Imagem
-              <select v-model="carForm.image">
+            <label>Imagem (Pré-definida)
+              <select v-model="carForm.image" @change="carForm.images = [carForm.image]">
                 <option v-for="img in carImageOptions" :key="img.value" :value="img.value">{{ img.label }}</option>
               </select>
             </label>
             <label>Motor<input v-model="carForm.engine" placeholder="Ex: 2.8L Turbo" /></label>
             <label>Vendedor *<input v-model="carForm.sellerName" required /></label>
             <label>Telefone Vendedor *<input v-model="carForm.sellerPhone" required /></label>
+          </div>
+          <div class="upload-box">
+            <label class="upload-trigger">
+              <Upload :size="16" /> Carregar Fotos da Viatura (até 6)
+              <input type="file" accept="image/*" multiple hidden @change="handleCarImagesUpload" />
+            </label>
+            <div v-if="carForm.images && carForm.images.length" class="upload-thumbs">
+              <div v-for="(src, idx) in carForm.images" :key="idx" class="upload-thumb">
+                <img :src="src" alt="Foto viatura" />
+                <button type="button" @click="removeCarImage(idx)" title="Remover">×</button>
+              </div>
+            </div>
           </div>
           <label>Descrição<textarea v-model="carForm.description" rows="2"></textarea></label>
           <label class="crud-check"><input type="checkbox" v-model="carForm.active" /> Viatura ativa (visível na web)</label>
@@ -780,6 +817,12 @@ watch(() => auth.isVerified, (verified) => {
 .crud-form input, .crud-form select, .crud-form textarea { padding: 9px 12px; border: 1px solid var(--border-color); border-radius: 8px; font: inherit; color: var(--text-dark); }
 .crud-check { flex-direction: row !important; align-items: center; gap: 8px !important; cursor: pointer; }
 .crud-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+.upload-box { border: 1px dashed var(--border-color); border-radius: 10px; padding: 12px; background: #f8fafc; }
+.upload-trigger { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; cursor: pointer; color: var(--secondary) !important; font-weight: 700 !important; }
+.upload-thumbs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.upload-thumb { position: relative; width: 76px; height: 54px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border-color); background: #fff; }
+.upload-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.upload-thumb button { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: rgba(0,0,0,0.65); color: #fff; cursor: pointer; font-size: 12px; line-height: 1; }
 
 .status-select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-color); font-weight: 600; }
 .role-badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }

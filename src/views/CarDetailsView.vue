@@ -72,15 +72,13 @@ const whatsappUrl = computed(() => {
   return `https://wa.me/${car.value.sellerWhatsapp}?text=${text}`
 })
 
-// Thumbnails — use main image repeated for demo; in production each car would have multiple shots
-const thumbs = computed(() => car.value ? [
-  car.value.image,
-  '/images/transparent/red_sedan.png',
-  '/images/transparent/yellow_camaro.png',
-  '/images/transparent/red_suv.png',
-  '/images/transparent/black_bmw.png',
-  '/images/transparent/silver_gle.png',
-] : [])
+const thumbs = computed(() => {
+  if (!car.value) return []
+  if (Array.isArray(car.value.images) && car.value.images.length > 0) {
+    return car.value.images
+  }
+  return [car.value.image]
+})
 
 const activeThumb = ref(0)
 const activeTab   = ref('features') // 'features' | 'specs'

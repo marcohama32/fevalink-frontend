@@ -49,7 +49,10 @@ const startAutoPlay = () => {
 }
 const stopAutoPlay = () => clearInterval(autoTimer)
 
-onMounted(() => startAutoPlay())
+onMounted(() => {
+  carsStore.fetchCars()
+  startAutoPlay()
+})
 onUnmounted(() => stopAutoPlay())
 // ─────────────────────────────────────────────────────────────
 

@@ -58,6 +58,7 @@ const initFilters = () => {
 }
 
 onMounted(() => {
+  carsStore.fetchCars()
   initFilters()
 })
 

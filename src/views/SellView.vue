@@ -3,7 +3,8 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
 import CarCard from '../components/CarCard.vue'
-import { Save, PlusCircle, User, Car, FileText, Image, CheckCircle } from '@lucide/vue'
+import { compressImageFiles } from '../utils/imageUpload'
+import { Save, PlusCircle, User, Car, FileText, Image, CheckCircle, Upload } from '@lucide/vue'
 
 const router = useRouter()
 const carsStore = useCarsStore()
@@ -32,6 +33,20 @@ const sellerPhone = ref('')
 const sellerWhatsapp = ref('')
 const description = ref('')
 const selectedPresetImage = ref('/images/transparent/vitz.png')
+const uploadedImages = ref([])
+
+const handleSellImagesUpload = async (e) => {
+  const files = e.target.files
+  if (!files || files.length === 0) return
+  try {
+    const compressed = await compressImageFiles(files, 6)
+    uploadedImages.value = [...uploadedImages.value, ...compressed].slice(0, 6)
+  } catch (err) {
+    alert(err.message || 'Erro ao carregar fotos.')
+  } finally {
+    e.target.value = ''
+  }
+}
 
 const presetImages = [
   { path: '/images/transparent/vitz.png', label: 'Citadino Compacto (Vitz)' },
@@ -53,7 +68,7 @@ const previewCar = computed(() => {
     fuel: fuel.value,
     color: color.value || 'Cor',
     location: location.value,
-    image: selectedPresetImage.value,
+    image: uploadedImages.value[0] || selectedPresetImage.value,
     condition: condition.value,
     sellerName: sellerName.value || 'Nome do Vendedor',
     sellerPhone: sellerPhone.value || 'Contacto',
@@ -88,7 +103,8 @@ const handleSubmit = async () => {
     sellerPhone: sellerPhone.value,
     sellerWhatsapp: formattedWhatsapp,
     description: description.value,
-    image: selectedPresetImage.value
+    image: uploadedImages.value[0] || selectedPresetImage.value,
+    images: uploadedImages.value.length ? uploadedImages.value : [selectedPresetImage.value]
   }
 
   const newId = await carsStore.addCar(newCar)
@@ -256,7 +272,19 @@ const goToCar = () => {
             </div>
 
             <div class="form-group">
-              <label class="form-label">Imagem da Viatura (Tipo de Veículo) *</label>
+              <label class="form-label">Fotos da Viatura (Carregue até 6 fotos reais)</label>
+              <label class="btn btn-outline" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:10px;">
+                <Upload :size="16" /> Selecionar Fotos da Viatura
+                <input type="file" accept="image/*" multiple hidden @change="handleSellImagesUpload" />
+              </label>
+              <div v-if="uploadedImages.length" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                <div v-for="(src, idx) in uploadedImages" :key="idx" style="position:relative;width:78px;height:56px;border-radius:8px;overflow:hidden;border:1px solid var(--border-color);">
+                  <img :src="src" alt="Foto" style="width:100%;height:100%;object-fit:cover;" />
+                  <button type="button" @click="uploadedImages.splice(idx, 1)" style="position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;border:0;background:rgba(0,0,0,0.65);color:#fff;cursor:pointer;font-size:12px;">×</button>
+                </div>
+              </div>
+
+              <label class="form-label">Ou escolha uma imagem ilustrativa *</label>
               <div class="preset-images-selector">
                 <label v-for="img in presetImages" :key="img.path" class="preset-option" :for="'preset-img-' + img.path.split('/').pop().split('.')[0]">
                   <input type="radio" v-model="selectedPresetImage" :value="img.path" :id="'preset-img-' + img.path.split('/').pop().split('.')[0]" />
