@@ -7,6 +7,9 @@ import { useCarsStore } from '../stores/cars'
 import { useClientStore } from '../stores/client'
 import { useSettingsStore } from '../stores/settings'
 import VerificationBanner from '../components/VerificationBanner.vue'
+import TableToolbar from '../components/TableToolbar.vue'
+import TablePagination from '../components/TablePagination.vue'
+import { useTableState } from '../composables/useTableState'
 import { compressImageFiles } from '../utils/imageUpload'
 import { ALL_CAR_MAKES, DEFAULT_CAR_FEATURES, getModelsForMake } from '../data/carCatalog'
 import { getCarPath } from '../utils/carUrl'
@@ -51,6 +54,66 @@ const messages = ref([])
 const unreadMessagesCount = computed(() => messages.value.filter((m) => !m.read).length)
 const blogPosts = ref([])
 const companyForm = ref({ ...settingsStore.settings })
+
+// ─── Table Search, Filters & Pagination ──────────────────────
+const carsTable = useTableState(cars, {
+  initialFilters: { category: 'all', status: 'all', featured: 'all' },
+  matchFn: (car, q, f) => {
+    if (f.category !== 'all' && (car.category || 'Sedan') !== f.category) return false
+    if (f.status === 'active' && car.active === false) return false
+    if (f.status === 'inactive' && car.active !== false) return false
+    if (f.featured === 'featured' && !car.featured) return false
+    if (f.featured === 'normal' && car.featured) return false
+    if (!q) return true
+    const hay = `${car.title || ''} ${car.make || ''} ${car.model || ''} ${car.location || ''} ${car.category || ''} ${car.year || ''}`.toLowerCase()
+    return hay.includes(q)
+  }
+})
+
+const ordersTable = useTableState(orders, {
+  initialFilters: { status: 'all' },
+  matchFn: (order, q, f) => {
+    if (f.status !== 'all' && order.status !== f.status) return false
+    if (!q) return true
+    const itemsText = (order.items || []).map((it) => it.title || '').join(' ')
+    const hay = `#${order.id} ${order.customerName || ''} ${order.customerEmail || ''} ${order.paymentMethod || ''} ${itemsText}`.toLowerCase()
+    return hay.includes(q)
+  }
+})
+
+const usersTable = useTableState(users, {
+  initialFilters: { role: 'all', status: 'all' },
+  matchFn: (u, q, f) => {
+    if (f.role !== 'all' && u.role !== f.role) return false
+    if (f.status !== 'all' && u.status !== f.status) return false
+    if (!q) return true
+    const hay = `${u.name || ''} ${u.email || ''} ${u.phone || ''}`.toLowerCase()
+    return hay.includes(q)
+  }
+})
+
+const messagesTable = useTableState(messages, {
+  initialFilters: { read: 'all' },
+  matchFn: (msg, q, f) => {
+    if (f.read === 'unread' && msg.read) return false
+    if (f.read === 'read' && !msg.read) return false
+    if (!q) return true
+    const hay = `${msg.name || ''} ${msg.email || ''} ${msg.phone || ''} ${msg.subject || ''} ${msg.message || ''}`.toLowerCase()
+    return hay.includes(q)
+  }
+})
+
+const blogTable = useTableState(blogPosts, {
+  initialFilters: { category: 'all', published: 'all' },
+  matchFn: (post, q, f) => {
+    if (f.category !== 'all' && post.category !== f.category) return false
+    if (f.published === 'published' && !post.published) return false
+    if (f.published === 'draft' && post.published) return false
+    if (!q) return true
+    const hay = `${post.title || ''} ${post.excerpt || ''} ${post.category || ''}`.toLowerCase()
+    return hay.includes(q)
+  }
+})
 const settingsSaving = ref(false)
 const settingsSavedMsg = ref('')
 
@@ -788,22 +851,49 @@ watch(() => auth.isVerified, (verified) => {
       <!-- Tab: Cars -->
       <div v-if="!loading && activeTab === 'cars'" class="panel-card">
         <p v-if="cars.length === 0" class="empty-msg">Ainda não existem viaturas para apresentar.</p>
-        <div class="table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Viatura</th>
-                <th>Categoria</th>
-                <th>Ano</th>
-                <th>Localização</th>
-                <th>Preço</th>
-                <th>Estado</th>
-                <th>Destaque</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="car in cars" :key="car.id">
+        <template v-else>
+          <TableToolbar
+            v-model="carsTable.searchQuery"
+            placeholder="Pesquisar por título, marca, modelo ou localização..."
+            :has-active-filters="carsTable.hasActiveFilters"
+            :total-items="carsTable.totalItems"
+            @reset="carsTable.resetFilters()"
+          >
+            <select v-model="carsTable.filters.category">
+              <option value="all">Todas as categorias</option>
+              <option v-for="cat in carCategoryOptions" :key="cat" :value="cat">{{ cat }}</option>
+            </select>
+            <select v-model="carsTable.filters.status">
+              <option value="all">Todos os estados</option>
+              <option value="active">Ativa</option>
+              <option value="inactive">Inativa</option>
+            </select>
+            <select v-model="carsTable.filters.featured">
+              <option value="all">Todos os destaques</option>
+              <option value="featured">Em Destaque</option>
+              <option value="normal">Normal</option>
+            </select>
+          </TableToolbar>
+
+          <p v-if="carsTable.paginatedItems.length === 0" class="empty-msg">
+            Nenhuma viatura encontrada para os filtros aplicados.
+          </p>
+          <div v-else class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Viatura</th>
+                  <th>Categoria</th>
+                  <th>Ano</th>
+                  <th>Localização</th>
+                  <th>Preço</th>
+                  <th>Estado</th>
+                  <th>Destaque</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="car in carsTable.paginatedItems" :key="car.id">
                 <td class="car-cell">
                   <img :src="car.image" :alt="car.title" class="thumb" />
                   <div>
@@ -846,31 +936,58 @@ watch(() => auth.isVerified, (verified) => {
                   </button>
                 </td>
               </tr>
-            </tbody>
-          </table>
-        </div>
+              </tbody>
+            </table>
+          </div>
+          <TablePagination
+            v-model:page="carsTable.page"
+            v-model:page-size="carsTable.pageSize"
+            :total-items="carsTable.totalItems"
+            :total-pages="carsTable.totalPages"
+          />
+        </template>
       </div>
 
       <!-- Tab: Orders -->
       <div v-else-if="!loading && activeTab === 'orders'" class="panel-card">
         <p v-if="limitedMode" class="empty-msg">Compras indisponíveis sem ligação ao servidor.</p>
         <p v-else-if="orders.length === 0" class="empty-msg">Ainda não existem compras registadas.</p>
-        <div v-else class="table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Cliente</th>
-                <th>Viaturas</th>
-                <th>Pagamento</th>
-                <th>Total</th>
-                <th>Data</th>
-                <th>Estado</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="order in orders" :key="order.id">
+        <template v-else>
+          <TableToolbar
+            v-model="ordersTable.searchQuery"
+            placeholder="Pesquisar por #ID, cliente, email, viatura ou pagamento..."
+            :has-active-filters="ordersTable.hasActiveFilters"
+            :total-items="ordersTable.totalItems"
+            @reset="ordersTable.resetFilters()"
+          >
+            <select v-model="ordersTable.filters.status">
+              <option value="all">Todos os estados</option>
+              <option value="pending">Pendente</option>
+              <option value="confirmed">Confirmada</option>
+              <option value="completed">Concluída</option>
+              <option value="cancelled">Cancelada</option>
+            </select>
+          </TableToolbar>
+
+          <p v-if="ordersTable.paginatedItems.length === 0" class="empty-msg">
+            Nenhuma compra encontrada para os filtros aplicados.
+          </p>
+          <div v-else class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Cliente</th>
+                  <th>Viaturas</th>
+                  <th>Pagamento</th>
+                  <th>Total</th>
+                  <th>Data</th>
+                  <th>Estado</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="order in ordersTable.paginatedItems" :key="order.id">
                 <td>#{{ order.id }}</td>
                 <td>
                   <strong>{{ order.customerName }}</strong>
@@ -904,30 +1021,60 @@ watch(() => auth.isVerified, (verified) => {
                   </button>
                 </td>
               </tr>
-            </tbody>
-          </table>
-        </div>
+              </tbody>
+            </table>
+          </div>
+          <TablePagination
+            v-model:page="ordersTable.page"
+            v-model:page-size="ordersTable.pageSize"
+            :total-items="ordersTable.totalItems"
+            :total-pages="ordersTable.totalPages"
+          />
+        </template>
       </div>
 
       <!-- Tab: Users -->
       <div v-else-if="!loading && activeTab === 'users'" class="panel-card">
         <p v-if="limitedMode" class="empty-msg">Utilizadores indisponíveis sem ligação ao servidor.</p>
         <p v-else-if="users.length === 0" class="empty-msg">Ainda não existem utilizadores para apresentar.</p>
-        <div v-if="!limitedMode && users.length" class="table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Nome</th>
-                <th>Email</th>
-                <th>Telefone</th>
-                <th>Perfil</th>
-                <th>Estado</th>
-                <th>Registado em</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="u in users" :key="u.id">
+        <template v-else>
+          <TableToolbar
+            v-model="usersTable.searchQuery"
+            placeholder="Pesquisar por nome, email ou telefone..."
+            :has-active-filters="usersTable.hasActiveFilters"
+            :total-items="usersTable.totalItems"
+            @reset="usersTable.resetFilters()"
+          >
+            <select v-model="usersTable.filters.role">
+              <option value="all">Todos os perfis</option>
+              <option value="admin">Administrador</option>
+              <option value="user">Cliente</option>
+            </select>
+            <select v-model="usersTable.filters.status">
+              <option value="all">Todos os estados</option>
+              <option value="active">Ativo</option>
+              <option value="pending">Pendente</option>
+            </select>
+          </TableToolbar>
+
+          <p v-if="usersTable.paginatedItems.length === 0" class="empty-msg">
+            Nenhum utilizador encontrado para os filtros aplicados.
+          </p>
+          <div v-else class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Email</th>
+                  <th>Telefone</th>
+                  <th>Perfil</th>
+                  <th>Estado</th>
+                  <th>Registado em</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="u in usersTable.paginatedItems" :key="u.id">
                 <td><strong>{{ u.name }}</strong></td>
                 <td>{{ u.email }}</td>
                 <td>{{ u.phone || '—' }}</td>
@@ -956,9 +1103,16 @@ watch(() => auth.isVerified, (verified) => {
                   </button>
                 </td>
               </tr>
-            </tbody>
-          </table>
-        </div>
+              </tbody>
+            </table>
+          </div>
+          <TablePagination
+            v-model:page="usersTable.page"
+            v-model:page-size="usersTable.pageSize"
+            :total-items="usersTable.totalItems"
+            :total-pages="usersTable.totalPages"
+          />
+        </template>
       </div>
 
       <!-- Tab: Top Searched -->
@@ -981,19 +1135,37 @@ watch(() => auth.isVerified, (verified) => {
       <div v-else-if="!loading && activeTab === 'messages'" class="panel-card">
         <p v-if="limitedMode" class="empty-msg">Mensagens indisponíveis sem ligação ao servidor.</p>
         <p v-else-if="messages.length === 0" class="empty-msg">Ainda não existem mensagens de contacto.</p>
-        <div v-else class="table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Remetente</th>
-                <th>Assunto</th>
-                <th>Mensagem</th>
-                <th>Data</th>
-                <th>Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="msg in messages" :key="msg.id">
+        <template v-else>
+          <TableToolbar
+            v-model="messagesTable.searchQuery"
+            placeholder="Pesquisar por remetente, email, assunto ou mensagem..."
+            :has-active-filters="messagesTable.hasActiveFilters"
+            :total-items="messagesTable.totalItems"
+            @reset="messagesTable.resetFilters()"
+          >
+            <select v-model="messagesTable.filters.read">
+              <option value="all">Todas as mensagens</option>
+              <option value="unread">Não lidas</option>
+              <option value="read">Lidas</option>
+            </select>
+          </TableToolbar>
+
+          <p v-if="messagesTable.paginatedItems.length === 0" class="empty-msg">
+            Nenhuma mensagem encontrada para os filtros aplicados.
+          </p>
+          <div v-else class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Remetente</th>
+                  <th>Assunto</th>
+                  <th>Mensagem</th>
+                  <th>Data</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="msg in messagesTable.paginatedItems" :key="msg.id">
                 <td>
                   <strong>{{ msg.name }}</strong>
                   <small>{{ msg.email }} <span v-if="msg.phone">· {{ msg.phone }}</span></small>
@@ -1016,60 +1188,96 @@ watch(() => auth.isVerified, (verified) => {
                   </button>
                 </td>
               </tr>
-            </tbody>
-          </table>
-        </div>
+              </tbody>
+            </table>
+          </div>
+          <TablePagination
+            v-model:page="messagesTable.page"
+            v-model:page-size="messagesTable.pageSize"
+            :total-items="messagesTable.totalItems"
+            :total-pages="messagesTable.totalPages"
+          />
+        </template>
       </div>
 
       <!-- Tab: Blog -->
       <div v-else-if="!loading && activeTab === 'blog'" class="panel-card">
         <p v-if="limitedMode" class="empty-msg">Blog indisponível sem ligação ao servidor.</p>
         <p v-else-if="blogPosts.length === 0" class="empty-msg">Ainda não existem artigos no blog.</p>
-        <div v-else class="table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>Artigo</th>
-                <th>Categoria</th>
-                <th>Data</th>
-                <th>Estado</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="post in blogPosts" :key="post.id">
-                <td class="car-cell">
-                  <img :src="post.image" :alt="post.title" class="thumb" />
-                  <div>
-                    <strong>{{ post.title }}</strong>
-                    <small>{{ post.readTime }}</small>
-                  </div>
-                </td>
-                <td><span class="role-badge role-user">{{ post.category }}</span></td>
-                <td>{{ post.date }}</td>
-                <td>
-                  <button
-                    class="role-badge"
-                    style="border:0;cursor:pointer;"
-                    :class="post.published ? 'status-active' : 'status-pending'"
-                    :disabled="readOnly"
-                    @click="toggleBlogPublished(post)"
-                  >
-                    {{ post.published ? 'Publicado' : 'Rascunho' }}
-                  </button>
-                </td>
-                <td class="actions-cell">
-                  <button class="icon-edit" @click="openEditBlogModal(post)" :disabled="readOnly" title="Editar">
-                    <Pencil :size="15" />
-                  </button>
-                  <button class="icon-danger" @click="deleteBlogPost(post)" :disabled="readOnly" title="Apagar">
-                    <Trash2 :size="16" />
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <template v-else>
+          <TableToolbar
+            v-model="blogTable.searchQuery"
+            placeholder="Pesquisar por título, resumo ou categoria..."
+            :has-active-filters="blogTable.hasActiveFilters"
+            :total-items="blogTable.totalItems"
+            @reset="blogTable.resetFilters()"
+          >
+            <select v-model="blogTable.filters.category">
+              <option value="all">Todas as categorias</option>
+              <option v-for="cat in blogCategories" :key="cat" :value="cat">{{ cat }}</option>
+            </select>
+            <select v-model="blogTable.filters.published">
+              <option value="all">Todos os estados</option>
+              <option value="published">Publicado</option>
+              <option value="draft">Rascunho</option>
+            </select>
+          </TableToolbar>
+
+          <p v-if="blogTable.paginatedItems.length === 0" class="empty-msg">
+            Nenhum artigo encontrado para os filtros aplicados.
+          </p>
+          <div v-else class="table-wrap">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Artigo</th>
+                  <th>Categoria</th>
+                  <th>Data</th>
+                  <th>Estado</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="post in blogTable.paginatedItems" :key="post.id">
+                  <td class="car-cell">
+                    <img :src="post.image" :alt="post.title" class="thumb" />
+                    <div>
+                      <strong>{{ post.title }}</strong>
+                      <small>{{ post.readTime }}</small>
+                    </div>
+                  </td>
+                  <td><span class="role-badge role-user">{{ post.category }}</span></td>
+                  <td>{{ post.date }}</td>
+                  <td>
+                    <button
+                      class="role-badge"
+                      style="border:0;cursor:pointer;"
+                      :class="post.published ? 'status-active' : 'status-pending'"
+                      :disabled="readOnly"
+                      @click="toggleBlogPublished(post)"
+                    >
+                      {{ post.published ? 'Publicado' : 'Rascunho' }}
+                    </button>
+                  </td>
+                  <td class="actions-cell">
+                    <button class="icon-edit" @click="openEditBlogModal(post)" :disabled="readOnly" title="Editar">
+                      <Pencil :size="15" />
+                    </button>
+                    <button class="icon-danger" @click="deleteBlogPost(post)" :disabled="readOnly" title="Apagar">
+                      <Trash2 :size="16" />
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <TablePagination
+            v-model:page="blogTable.page"
+            v-model:page-size="blogTable.pageSize"
+            :total-items="blogTable.totalItems"
+            :total-pages="blogTable.totalPages"
+          />
+        </template>
       </div>
       <!-- Tab: Company Contact Settings -->
       <div v-else-if="!loading && activeTab === 'contact'" class="panel-card">
