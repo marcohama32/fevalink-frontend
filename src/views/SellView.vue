@@ -5,7 +5,7 @@ import { useCarsStore } from '../stores/cars'
 import CarCard from '../components/CarCard.vue'
 import { compressImageFiles } from '../utils/imageUpload'
 import { ALL_CAR_MAKES, getModelsForMake } from '../data/carCatalog'
-import { formatNumberInput, parseNumberInput } from '../utils/currency'
+import PriceInput from '../components/PriceInput.vue'
 import { Save, PlusCircle, User, Car, FileText, Image, CheckCircle, Upload } from '@lucide/vue'
 
 const router = useRouter()
@@ -198,13 +198,10 @@ const goToCar = () => {
               </div>
               <div class="form-group">
                 <label class="form-label" for="sell-price">Preço (MT) *</label>
-                <input
-                  type="text"
-                  inputmode="numeric"
-                  :value="formatNumberInput(price)"
-                  @input="price = parseNumberInput($event.target.value)"
-                  placeholder="Ex: 1 500 000"
-                  class="form-control"
+                <PriceInput
+                  v-model="price"
+                  placeholder="Ex: 1 500 000,00"
+                  input-class="form-control"
                   required
                   id="sell-price"
                 />

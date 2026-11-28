@@ -9,11 +9,12 @@ import { useSettingsStore } from '../stores/settings'
 import VerificationBanner from '../components/VerificationBanner.vue'
 import TableToolbar from '../components/TableToolbar.vue'
 import TablePagination from '../components/TablePagination.vue'
+import PriceInput from '../components/PriceInput.vue'
 import { useTableState } from '../composables/useTableState'
 import { compressImageFiles } from '../utils/imageUpload'
 import { ALL_CAR_MAKES, DEFAULT_CAR_FEATURES, getModelsForMake } from '../data/carCatalog'
 import { getCarPath } from '../utils/carUrl'
-import { formatPrice, formatNumberInput, parseNumberInput } from '../utils/currency'
+import { formatPrice } from '../utils/currency'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
   RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload, AlertTriangle, FileText, MapPin
@@ -1375,14 +1376,7 @@ watch(() => auth.isVerified, (verified) => {
             </datalist>
             <label>Ano *<input v-model.number="carForm.year" type="number" required /></label>
             <label>Preço (MT) *
-              <input
-                type="text"
-                inputmode="numeric"
-                :value="formatNumberInput(carForm.price)"
-                @input="carForm.price = parseNumberInput($event.target.value)"
-                placeholder="Ex: 1 500 000"
-                required
-              />
+              <PriceInput v-model="carForm.price" placeholder="Ex: 1 500 000,00" required />
             </label>
             <label>Quilometragem<input v-model.number="carForm.mileage" type="number" /></label>
             <label>Transmissão
