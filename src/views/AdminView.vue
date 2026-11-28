@@ -7,7 +7,7 @@ import { useCarsStore } from '../stores/cars'
 import { useClientStore } from '../stores/client'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
-  RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail
+  RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X
 } from '@lucide/vue'
 
 const auth = useAuthStore()
@@ -27,6 +27,145 @@ const orders = ref([])
 const users = ref([])
 const topSearched = ref([])
 const messages = ref([])
+
+// ─── Cars CRUD Modal ─────────────────────────────────────────
+const showCarModal = ref(false)
+const editingCarId = ref(null)
+const carSaving = ref(false)
+const carFormError = ref('')
+const carImageOptions = [
+  { label: 'Toyota Hilux', value: '/images/transparent/hilux.png' },
+  { label: 'Mercedes-Benz', value: '/images/transparent/mercedes.png' },
+  { label: 'Toyota Vitz', value: '/images/transparent/vitz.png' },
+  { label: 'Ford Ranger', value: '/images/transparent/ford_ranger.png' },
+  { label: 'Land Cruiser Prado', value: '/images/transparent/white_prado.png' },
+  { label: 'BMW Preto', value: '/images/transparent/black_bmw.png' },
+  { label: 'SUV Vermelho', value: '/images/transparent/red_suv.png' },
+  { label: 'Sedan Vermelho', value: '/images/transparent/red_sedan.png' },
+  { label: 'Mercedes GLE Prata', value: '/images/transparent/silver_gle.png' }
+]
+const emptyCarForm = () => ({
+  title: '', make: '', model: '', year: new Date().getFullYear(),
+  price: '', mileage: 0, transmission: 'Automática', fuel: 'Gasolina',
+  color: '', location: 'Maputo', image: '/images/transparent/hilux.png',
+  condition: 'Importado Recém-chegado', steering: 'Direita (RHD)',
+  engine: '', sellerName: 'FevaLink Stand', sellerPhone: '+258 84 000 0000',
+  featured: false, description: ''
+})
+const carForm = ref(emptyCarForm())
+
+const openNewCarModal = () => {
+  editingCarId.value = null
+  carForm.value = emptyCarForm()
+  carFormError.value = ''
+  showCarModal.value = true
+}
+
+const openEditCarModal = (car) => {
+  editingCarId.value = car.id
+  carForm.value = {
+    title: car.title || '', make: car.make || '', model: car.model || '',
+    year: car.year || new Date().getFullYear(), price: car.price || '',
+    mileage: car.mileage || 0, transmission: car.transmission || 'Automática',
+    fuel: car.fuel || 'Gasolina', color: car.color || '',
+    location: car.location || 'Maputo', image: car.image || '/images/transparent/vitz.png',
+    condition: car.condition || 'Usado de Moçambique', steering: car.steering || 'Direita (RHD)',
+    engine: car.engine || '', sellerName: car.sellerName || '',
+    sellerPhone: car.sellerPhone || '', featured: Boolean(car.featured),
+    description: car.description || ''
+  }
+  carFormError.value = ''
+  showCarModal.value = true
+}
+
+const saveCar = async () => {
+  carFormError.value = ''
+  carSaving.value = true
+  try {
+    if (editingCarId.value) {
+      const data = await apiFetch(`/admin/cars/${editingCarId.value}`, {
+        method: 'PATCH',
+        body: JSON.stringify(carForm.value)
+      })
+      const idx = cars.value.findIndex((c) => c.id === editingCarId.value)
+      if (idx > -1) cars.value[idx] = data.car
+    } else {
+      const data = await apiFetch('/admin/cars', {
+        method: 'POST',
+        body: JSON.stringify(carForm.value)
+      })
+      cars.value.unshift(data.car)
+      stats.value.totalCars = cars.value.length
+    }
+    showCarModal.value = false
+    await carsStore.fetchCars()
+  } catch (err) {
+    carFormError.value = err.message || 'Erro ao guardar viatura.'
+  } finally {
+    carSaving.value = false
+  }
+}
+
+// ─── Users CRUD Modal ────────────────────────────────────────
+const showUserModal = ref(false)
+const editingUserId = ref(null)
+const userSaving = ref(false)
+const userFormError = ref('')
+const userForm = ref({ name: '', email: '', phone: '', role: 'user', password: '' })
+
+const openNewUserModal = () => {
+  editingUserId.value = null
+  userForm.value = { name: '', email: '', phone: '', role: 'user', password: '' }
+  userFormError.value = ''
+  showUserModal.value = true
+}
+
+const openEditUserModal = (u) => {
+  editingUserId.value = u.id
+  userForm.value = { name: u.name, email: u.email, phone: u.phone || '', role: u.role, password: '' }
+  userFormError.value = ''
+  showUserModal.value = true
+}
+
+const saveUser = async () => {
+  userFormError.value = ''
+  userSaving.value = true
+  try {
+    if (editingUserId.value) {
+      const payload = { ...userForm.value }
+      if (!payload.password) delete payload.password
+      const data = await apiFetch(`/admin/users/${editingUserId.value}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      })
+      const idx = users.value.findIndex((u) => u.id === editingUserId.value)
+      if (idx > -1) users.value[idx] = data.user
+    } else {
+      const data = await apiFetch('/admin/users', {
+        method: 'POST',
+        body: JSON.stringify(userForm.value)
+      })
+      users.value.unshift(data.user)
+      stats.value.totalClients = users.value.filter((u) => u.role !== 'admin').length
+    }
+    showUserModal.value = false
+  } catch (err) {
+    userFormError.value = err.message || 'Erro ao guardar utilizador.'
+  } finally {
+    userSaving.value = false
+  }
+}
+
+const deleteUser = async (u) => {
+  if (!confirm(`Apagar o utilizador "${u.name}" (${u.email})?`)) return
+  try {
+    await apiFetch(`/admin/users/${u.id}`, { method: 'DELETE' })
+    users.value = users.value.filter((x) => x.id !== u.id)
+    stats.value.totalClients = users.value.filter((x) => x.role !== 'admin').length
+  } catch (err) {
+    alert(err.message)
+  }
+}
 
 const formatPrice = (v) =>
   new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
@@ -140,9 +279,9 @@ onMounted(loadOverview)
           <button class="btn btn-outline-light" @click="loadOverview" :disabled="loading">
             <RefreshCw :size="16" /> Atualizar
           </button>
-          <RouterLink v-if="!limitedMode" to="/sell" class="btn btn-primary">
+          <button v-if="!limitedMode" class="btn btn-primary" @click="openNewCarModal">
             <PlusCircle :size="16" /> Nova Viatura
-          </RouterLink>
+          </button>
           <button v-else class="btn btn-primary" disabled title="Requer ligação ao servidor"><PlusCircle :size="16" /> Nova Viatura</button>
         </div>
       </div>
@@ -189,8 +328,19 @@ onMounted(loadOverview)
 
       <!-- Tabs -->
       <div v-if="!loading" class="admin-section-heading">
-        <div><span>GESTÃO</span><h2>{{ { cars: 'Viaturas', orders: 'Compras e reservas', users: 'Utilizadores', top: 'Mais pesquisados' }[activeTab] }}</h2></div>
-        <span class="admin-section-count">{{ { cars: cars.length, orders: orders.length, users: users.length, top: topSearched.length }[activeTab] }} registos</span>
+        <div>
+          <span>GESTÃO</span>
+          <h2>{{ { cars: 'Viaturas', orders: 'Compras e reservas', users: 'Utilizadores', top: 'Mais pesquisados', messages: 'Mensagens' }[activeTab] }}</h2>
+        </div>
+        <div class="section-actions">
+          <span class="admin-section-count">{{ { cars: cars.length, orders: orders.length, users: users.length, top: topSearched.length, messages: messages.length }[activeTab] }} registos</span>
+          <button v-if="activeTab === 'cars' && !limitedMode" class="btn btn-primary btn-sm" @click="openNewCarModal">
+            <PlusCircle :size="15" /> Adicionar Viatura
+          </button>
+          <button v-if="activeTab === 'users' && !limitedMode" class="btn btn-primary btn-sm" @click="openNewUserModal">
+            <PlusCircle :size="15" /> Novo Utilizador
+          </button>
+        </div>
       </div>
 
       <!-- Tab: Cars -->
@@ -230,7 +380,10 @@ onMounted(loadOverview)
                     <Star :size="14" /> {{ car.featured ? 'Em Destaque' : 'Normal' }}
                   </button>
                 </td>
-                <td>
+                <td class="actions-cell">
+                  <button class="icon-edit" @click="openEditCarModal(car)" :disabled="limitedMode" title="Editar">
+                    <Pencil :size="15" />
+                  </button>
                   <button class="icon-danger" @click="deleteCar(car)" :disabled="limitedMode" title="Apagar">
                     <Trash2 :size="16" />
                   </button>
@@ -295,20 +448,36 @@ onMounted(loadOverview)
               <tr>
                 <th>Nome</th>
                 <th>Email</th>
+                <th>Telefone</th>
                 <th>Perfil</th>
                 <th>Registado em</th>
+                <th>Ações</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="u in users" :key="u.id">
                 <td><strong>{{ u.name }}</strong></td>
                 <td>{{ u.email }}</td>
+                <td>{{ u.phone || '—' }}</td>
                 <td>
                   <span class="role-badge" :class="u.role === 'admin' ? 'role-admin' : 'role-user'">
                     {{ u.role === 'admin' ? 'Administrador' : 'Cliente' }}
                   </span>
                 </td>
                 <td>{{ formatDate(u.createdAt) }}</td>
+                <td class="actions-cell">
+                  <button class="icon-edit" @click="openEditUserModal(u)" title="Editar">
+                    <Pencil :size="15" />
+                  </button>
+                  <button
+                    class="icon-danger"
+                    @click="deleteUser(u)"
+                    :disabled="u.id === auth.user?.id"
+                    title="Apagar"
+                  >
+                    <Trash2 :size="16" />
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
@@ -369,6 +538,105 @@ onMounted(loadOverview)
             </tbody>
           </table>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal: Car CRUD -->
+    <div v-if="showCarModal" class="crud-backdrop" @click.self="showCarModal = false">
+      <div class="crud-modal">
+        <div class="crud-modal-head">
+          <h3>{{ editingCarId ? 'Editar Viatura' : 'Nova Viatura' }}</h3>
+          <button class="crud-close" @click="showCarModal = false"><X :size="18" /></button>
+        </div>
+        <div v-if="carFormError" class="admin-error">{{ carFormError }}</div>
+        <form @submit.prevent="saveCar" class="crud-form">
+          <div class="crud-grid">
+            <label>Título *<input v-model="carForm.title" required placeholder="Ex: Toyota Hilux 2.8" /></label>
+            <label>Marca *<input v-model="carForm.make" required placeholder="Ex: Toyota" /></label>
+            <label>Modelo *<input v-model="carForm.model" required placeholder="Ex: Hilux" /></label>
+            <label>Ano *<input v-model.number="carForm.year" type="number" required /></label>
+            <label>Preço (MZN) *<input v-model.number="carForm.price" type="number" required /></label>
+            <label>Quilometragem<input v-model.number="carForm.mileage" type="number" /></label>
+            <label>Transmissão
+              <select v-model="carForm.transmission">
+                <option>Automática</option>
+                <option>Manual</option>
+              </select>
+            </label>
+            <label>Combustível
+              <select v-model="carForm.fuel">
+                <option>Gasolina</option>
+                <option>Diesel</option>
+                <option>Híbrido</option>
+                <option>Eléctrico</option>
+              </select>
+            </label>
+            <label>Localização
+              <select v-model="carForm.location">
+                <option>Maputo</option>
+                <option>Matola</option>
+                <option>Beira</option>
+                <option>Nampula</option>
+                <option>Tete</option>
+              </select>
+            </label>
+            <label>Condição
+              <select v-model="carForm.condition">
+                <option>Importado Recém-chegado</option>
+                <option>Usado de Moçambique</option>
+                <option>Novo</option>
+              </select>
+            </label>
+            <label>Imagem
+              <select v-model="carForm.image">
+                <option v-for="img in carImageOptions" :key="img.value" :value="img.value">{{ img.label }}</option>
+              </select>
+            </label>
+            <label>Motor<input v-model="carForm.engine" placeholder="Ex: 2.8L Turbo" /></label>
+            <label>Vendedor *<input v-model="carForm.sellerName" required /></label>
+            <label>Telefone Vendedor *<input v-model="carForm.sellerPhone" required /></label>
+          </div>
+          <label>Descrição<textarea v-model="carForm.description" rows="2"></textarea></label>
+          <label class="crud-check"><input type="checkbox" v-model="carForm.featured" /> Viatura em destaque</label>
+          <div class="crud-actions">
+            <button type="button" class="btn btn-outline" @click="showCarModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary" :disabled="carSaving">
+              {{ carSaving ? 'A guardar...' : 'Guardar Viatura' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: User CRUD -->
+    <div v-if="showUserModal" class="crud-backdrop" @click.self="showUserModal = false">
+      <div class="crud-modal crud-modal-sm">
+        <div class="crud-modal-head">
+          <h3>{{ editingUserId ? 'Editar Utilizador' : 'Novo Utilizador' }}</h3>
+          <button class="crud-close" @click="showUserModal = false"><X :size="18" /></button>
+        </div>
+        <div v-if="userFormError" class="admin-error">{{ userFormError }}</div>
+        <form @submit.prevent="saveUser" class="crud-form">
+          <label>Nome Completo *<input v-model="userForm.name" required /></label>
+          <label>Email *<input v-model="userForm.email" type="email" required /></label>
+          <label>Telefone<input v-model="userForm.phone" placeholder="+258 84 000 0000" /></label>
+          <label>Perfil
+            <select v-model="userForm.role">
+              <option value="user">Cliente</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </label>
+          <label>
+            {{ editingUserId ? 'Nova Palavra-passe (deixe vazio para manter)' : 'Palavra-passe *' }}
+            <input v-model="userForm.password" type="password" :required="!editingUserId" minlength="6" />
+          </label>
+          <div class="crud-actions">
+            <button type="button" class="btn btn-outline" @click="showUserModal = false">Cancelar</button>
+            <button type="submit" class="btn btn-primary" :disabled="userSaving">
+              {{ userSaving ? 'A guardar...' : 'Guardar Utilizador' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -439,6 +707,23 @@ onMounted(loadOverview)
 .pill-btn { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border-color); background: #f8fafc; cursor: pointer; font-size: 0.8rem; font-weight: 600; }
 .pill-btn.is-featured { background: rgba(245,130,11,0.14); border-color: var(--primary); color: var(--primary); }
 .icon-danger { background: #fee2e2; color: #dc2626; border: none; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.icon-edit { background: #e0ecff; color: #0757cb; border: none; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.actions-cell { display: flex; gap: 8px; align-items: center; }
+.section-actions { display: flex; align-items: center; gap: 12px; }
+.btn-sm { padding: 8px 14px; font-size: 0.85rem; }
+
+.crud-backdrop { position: fixed; inset: 0; background: rgba(7, 19, 41, 0.55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 999; }
+.crud-modal { background: #fff; border-radius: 18px; width: 100%; max-width: 720px; max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.22); }
+.crud-modal-sm { max-width: 460px; }
+.crud-modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.crud-close { background: #f1f5f9; border: none; width: 34px; height: 34px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.crud-form { display: flex; flex-direction: column; gap: 12px; }
+.crud-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (max-width: 640px) { .crud-grid { grid-template-columns: 1fr; } }
+.crud-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); }
+.crud-form input, .crud-form select, .crud-form textarea { padding: 9px 12px; border: 1px solid var(--border-color); border-radius: 8px; font: inherit; color: var(--text-dark); }
+.crud-check { flex-direction: row !important; align-items: center; gap: 8px !important; cursor: pointer; }
+.crud-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 
 .status-select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-color); font-weight: 600; }
 .role-badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
