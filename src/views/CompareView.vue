@@ -1,7 +1,9 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
+import { apiFetch } from '../services/api'
+import { ALL_CAR_MAKES } from '../data/carCatalog'
 import {
   Trash2, MessageCircle, Phone, ArrowLeftRight, Plus,
   Search, X, Check, Award, Eye, Sparkles
@@ -11,7 +13,53 @@ const carsStore = useCarsStore()
 
 const showPicker = ref(false)
 const pickerSearch = ref('')
+const pickerMake = ref('')
+const pickerCars = ref([])
+const pickerLoading = ref(false)
+const pickerLimit = ref(12)
 const onlyDifferences = ref(false)
+
+let searchTimer = null
+const loadPickerCars = async () => {
+  pickerLoading.value = true
+  try {
+    const params = new URLSearchParams()
+    params.set('limit', String(pickerLimit.value))
+    if (pickerSearch.value.trim()) params.set('search', pickerSearch.value.trim())
+    if (pickerMake.value) params.set('make', pickerMake.value)
+    const data = await apiFetch(`/cars?${params.toString()}`)
+    pickerCars.value = Array.isArray(data?.cars) ? data.cars : []
+  } catch {
+    pickerCars.value = carsStore.cars.slice(0, pickerLimit.value)
+  } finally {
+    pickerLoading.value = false
+  }
+}
+
+watch(showPicker, (open) => {
+  if (open) {
+    pickerLimit.value = 12
+    loadPickerCars()
+  }
+})
+
+watch(pickerMake, () => {
+  pickerLimit.value = 12
+  if (showPicker.value) loadPickerCars()
+})
+
+watch(pickerSearch, () => {
+  pickerLimit.value = 12
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    if (showPicker.value) loadPickerCars()
+  }, 300)
+})
+
+const loadMorePicker = () => {
+  pickerLimit.value += 12
+  loadPickerCars()
+}
 
 onMounted(() => {
   carsStore.fetchCars()
@@ -34,16 +82,7 @@ const getWhatsappUrl = (car) => {
 
 const availableCarsForPicker = computed(() => {
   const selectedIds = new Set(carsStore.compareList.map((c) => c.id))
-  const q = pickerSearch.value.trim().toLowerCase()
-  return carsStore.cars.filter((c) => {
-    if (selectedIds.has(c.id)) return false
-    if (!q) return true
-    return (
-      c.title.toLowerCase().includes(q) ||
-      c.make.toLowerCase().includes(q) ||
-      c.model.toLowerCase().includes(q)
-    )
-  })
+  return pickerCars.value.filter((c) => !selectedIds.has(c.id))
 })
 
 const selectCarToCompare = (car) => {
@@ -280,13 +319,20 @@ const allFeaturesUnion = computed(() => {
           <h3>Selecionar Viatura para Comparar ({{ carsStore.compareList.length }}/3)</h3>
           <button class="picker-close" @click="showPicker = false"><X :size="18" /></button>
         </div>
-        <div class="picker-search">
-          <Search :size="16" />
-          <input v-model="pickerSearch" placeholder="Pesquisar por marca, modelo ou título..." />
+        <div class="picker-filters">
+          <div class="picker-search">
+            <Search :size="16" />
+            <input v-model="pickerSearch" placeholder="Pesquisar por marca, modelo ou título..." />
+          </div>
+          <select v-model="pickerMake" class="picker-make-select">
+            <option value="">Todas as Marcas</option>
+            <option v-for="m in ALL_CAR_MAKES" :key="m" :value="m">{{ m }}</option>
+          </select>
         </div>
         <div class="picker-list">
-          <p v-if="availableCarsForPicker.length === 0" class="picker-empty">
-            Nenhuma viatura disponível para adicionar.
+          <p v-if="pickerLoading" class="picker-empty">A procurar viaturas...</p>
+          <p v-else-if="availableCarsForPicker.length === 0" class="picker-empty">
+            Nenhuma viatura encontrada. Refine a marca ou pesquisa.
           </p>
           <button
             v-for="car in availableCarsForPicker"
@@ -301,6 +347,14 @@ const allFeaturesUnion = computed(() => {
             </div>
             <span class="picker-item-price">{{ formatPrice(car.price) }}</span>
             <span class="picker-add-tag"><Plus :size="15" /></span>
+          </button>
+          <button
+            v-if="!pickerLoading && pickerCars.length >= pickerLimit"
+            class="btn btn-outline btn-xs"
+            style="margin-top:6px;align-self:center;"
+            @click="loadMorePicker"
+          >
+            Carregar mais viaturas
           </button>
         </div>
       </div>
@@ -369,7 +423,9 @@ const allFeaturesUnion = computed(() => {
 .picker-modal { background: #fff; border-radius: 18px; width: 100%; max-width: 580px; max-height: 85vh; display: flex; flex-direction: column; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.22); }
 .picker-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
 .picker-close { background: #f1f5f9; border: 0; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.picker-search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border-color); border-radius: 10px; padding: 8px 12px; margin-bottom: 14px; background: #f8fafc; }
+.picker-filters { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+.picker-search { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border-color); border-radius: 10px; padding: 8px 12px; background: #f8fafc; }
+.picker-make-select { border: 1px solid var(--border-color); border-radius: 10px; padding: 8px 12px; background: #fff; font: inherit; font-size: 0.88rem; }
 .picker-search input { border: 0; background: transparent; outline: none; width: 100%; font: inherit; }
 .picker-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .picker-empty { text-align: center; padding: 24px; color: var(--text-secondary); }
