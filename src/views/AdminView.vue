@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { apiFetch } from '../services/api'
 import { useAuthStore } from '../stores/auth'
@@ -28,6 +28,7 @@ const activeTab = ref('cars') // 'cars' | 'orders' | 'users' | 'top'
 const stats = ref({ totalCars: 0, totalClients: 0, totalOrders: 0, totalRevenue: 0 })
 const cars = ref([])
 const orders = ref([])
+const pendingOrdersCount = computed(() => orders.value.filter((o) => o.status === 'pending').length)
 const users = ref([])
 const topSearched = ref([])
 const messages = ref([])
@@ -357,7 +358,25 @@ const updateOrderStatus = async (order, status) => {
   }
 }
 
-onMounted(loadOverview)
+let pollTimer = null
+onMounted(() => {
+  loadOverview()
+  pollTimer = setInterval(() => {
+    if (auth.isAuthenticated && auth.isAdmin && !loading.value) {
+      apiFetch('/admin/overview')
+        .then((data) => {
+          stats.value = data.stats
+          orders.value = data.orders || []
+          messages.value = data.messages || []
+        })
+        .catch(() => {})
+    }
+  }, 30000)
+})
+
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+})
 
 watch(() => auth.isVerified, (verified) => {
   if (verified) loadOverview()
@@ -375,7 +394,10 @@ watch(() => auth.isVerified, (verified) => {
         </div>
         <nav class="admin-nav" aria-label="Navegação administrativa">
           <button :class="{ active: activeTab === 'cars' }" @click="activeTab = 'cars'"><Car :size="17" /> Viaturas</button>
-          <button :class="{ active: activeTab === 'orders' }" @click="activeTab = 'orders'"><ShoppingBag :size="17" /> Compras</button>
+          <button :class="{ active: activeTab === 'orders' }" @click="activeTab = 'orders'">
+            <ShoppingBag :size="17" /> Compras
+            <span v-if="pendingOrdersCount > 0" class="nav-badge">{{ pendingOrdersCount }}</span>
+          </button>
           <button :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'"><Users :size="17" /> Utilizadores</button>
           <button :class="{ active: activeTab === 'top' }" @click="activeTab = 'top'"><TrendingUp :size="17" /> Pesquisas</button>
           <button :class="{ active: activeTab === 'messages' }" @click="activeTab = 'messages'"><Mail :size="17" /> Mensagens</button>
@@ -408,6 +430,14 @@ watch(() => auth.isVerified, (verified) => {
       <div v-else-if="limitedMode" class="admin-limited-notice">
         <div><strong>Ligação ao servidor indisponível</strong><p>A mostrar viaturas disponíveis localmente. Compras, utilizadores e alterações ficam indisponíveis até a API voltar a responder.</p></div>
         <button class="btn btn-secondary" @click="loadOverview"><RefreshCw :size="16" /> Tentar novamente</button>
+      </div>
+
+      <div v-if="!loading && pendingOrdersCount > 0 && activeTab !== 'orders'" class="order-alert-banner">
+        <div>
+          <strong>Tem {{ pendingOrdersCount }} {{ pendingOrdersCount === 1 ? 'nova compra pendente' : 'novas compras pendentes' }}!</strong>
+          <p>Veja os detalhes do cliente e das viaturas para confirmar o pedido.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" @click="activeTab = 'orders'">Ver Compras</button>
       </div>
 
       <!-- KPI Cards -->
@@ -983,6 +1013,10 @@ watch(() => auth.isVerified, (verified) => {
 .confirm-icon { width: 52px; height: 52px; margin: 0 auto; border-radius: 50%; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; }
 .btn-danger { background: #dc2626; color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .btn-danger:hover { background: #b91c1c; }
+.nav-badge { background: #ef4444; color: #fff; font-size: 0.72rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; line-height: 1.2; }
+.order-alert-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; background: #fff4e8; border: 1px solid #f7c797; border-radius: 14px; padding: 14px 20px; margin-bottom: 20px; }
+.order-alert-banner strong { color: #9a3412; display: block; }
+.order-alert-banner p { color: #7c2d12; font-size: 0.84rem; margin: 2px 0 0; }
 
 .status-select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-color); font-weight: 600; }
 .role-badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
