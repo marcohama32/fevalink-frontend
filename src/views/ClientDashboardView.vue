@@ -250,3 +250,4 @@ onMounted(() => {
 .mini-card img { width: 100%; height: 120px; object-fit: contain; margin-bottom: 6px; }
 .mini-card small { color: var(--text-secondary); font-size: 0.78rem; }
 </style>
+

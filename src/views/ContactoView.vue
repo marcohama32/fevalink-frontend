@@ -1,14 +1,28 @@
 <script setup>
 import { ref } from 'vue'
+import { apiFetch } from '../services/api'
 import { Phone, MapPin, Mail, Clock, Send } from '@lucide/vue'
 
 const form = ref({ name: '', email: '', phone: '', subject: '', message: '' })
 const sent = ref(false)
+const sending = ref(false)
+const sendError = ref('')
 
-const submit = () => {
-  // In production: call API
-  sent.value = true
-  form.value = { name: '', email: '', phone: '', subject: '', message: '' }
+const submit = async () => {
+  sendError.value = ''
+  sending.value = true
+  try {
+    await apiFetch('/contact', {
+      method: 'POST',
+      body: JSON.stringify(form.value)
+    })
+    sent.value = true
+    form.value = { name: '', email: '', phone: '', subject: '', message: '' }
+  } catch (err) {
+    sendError.value = err.message || 'Erro ao enviar mensagem. Tente novamente.'
+  } finally {
+    sending.value = false
+  }
 }
 </script>
 
@@ -95,6 +109,7 @@ const submit = () => {
           </div>
           <form v-else @submit.prevent="submit" class="ct-form" id="contact-form">
             <h2 class="ct-form-title">Envie-nos uma mensagem</h2>
+            <p v-if="sendError" style="color: #dc2626; font-size: 0.9rem; margin-bottom: 12px;">{{ sendError }}</p>
 
             <div class="ct-form-row">
               <div class="ct-form-group">

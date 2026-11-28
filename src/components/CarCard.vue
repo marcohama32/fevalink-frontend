@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
+import { useAuthStore } from '../stores/auth'
+import { useClientStore } from '../stores/client'
 import { Heart, Calendar, Gauge, MapPin, BarChart3 } from '@lucide/vue'
 
 const props = defineProps({
@@ -12,6 +14,8 @@ const props = defineProps({
 })
 
 const carsStore = useCarsStore()
+const auth = useAuthStore()
+const client = useClientStore()
 const router = useRouter()
 
 const formatPrice = (value) => {
@@ -34,6 +38,9 @@ const toggleFav = (e) => {
   e.stopPropagation()
   e.preventDefault()
   carsStore.toggleFavorite(props.car.id)
+  if (auth.isAuthenticated) {
+    client.toggleFavoriteApi(props.car.id).catch(() => {})
+  }
 }
 
 const toggleComp = (e) => {

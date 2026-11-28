@@ -99,3 +99,4 @@ export const useClientStore = defineStore('client', () => {
     trackActivity
   }
 })
+

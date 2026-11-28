@@ -1,19 +1,24 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { apiFetch } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useCarsStore } from '../stores/cars'
+import { useClientStore } from '../stores/client'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
-  RefreshCw, TrendingUp, PlusCircle, ShieldCheck
+  RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail
 } from '@lucide/vue'
 
 const auth = useAuthStore()
 const carsStore = useCarsStore()
+const client = useClientStore()
+const router = useRouter()
+const logout = () => { auth.logout(); client.clear(); router.push('/login') }
 
 const loading = ref(true)
 const error = ref('')
+const limitedMode = ref(false)
 const activeTab = ref('cars') // 'cars' | 'orders' | 'users' | 'top'
 
 const stats = ref({ totalCars: 0, totalClients: 0, totalOrders: 0, totalRevenue: 0 })
@@ -21,6 +26,7 @@ const cars = ref([])
 const orders = ref([])
 const users = ref([])
 const topSearched = ref([])
+const messages = ref([])
 
 const formatPrice = (v) =>
   new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
@@ -33,6 +39,7 @@ const formatDate = (iso) =>
 const loadOverview = async () => {
   loading.value = true
   error.value = ''
+  limitedMode.value = false
   try {
     const data = await apiFetch('/admin/overview')
     stats.value = data.stats
@@ -40,14 +47,28 @@ const loadOverview = async () => {
     orders.value = data.orders || []
     users.value = data.users || []
     topSearched.value = data.topSearched || []
+    messages.value = data.messages || []
   } catch (err) {
     error.value = err.message || 'Erro ao carregar painel administrativo.'
+    limitedMode.value = true
+    try {
+      const data = await apiFetch('/cars')
+      cars.value = Array.isArray(data?.cars) ? data.cars : [...carsStore.cars]
+    } catch {
+      cars.value = [...carsStore.cars]
+    }
+    stats.value = { totalCars: cars.value.length, totalClients: null, totalOrders: null, totalRevenue: null }
+    orders.value = []
+    users.value = []
+    topSearched.value = []
+    messages.value = []
   } finally {
     loading.value = false
   }
 }
 
 const toggleFeatured = async (car) => {
+  if (limitedMode.value) return
   try {
     const data = await apiFetch(`/admin/cars/${car.id}`, {
       method: 'PATCH',
@@ -61,6 +82,7 @@ const toggleFeatured = async (car) => {
 }
 
 const deleteCar = async (car) => {
+  if (limitedMode.value) return
   if (!confirm(`Remover "${car.title}" do catálogo?`)) return
   try {
     await apiFetch(`/admin/cars/${car.id}`, { method: 'DELETE' })
@@ -73,6 +95,7 @@ const deleteCar = async (car) => {
 }
 
 const updateOrderStatus = async (order, status) => {
+  if (limitedMode.value) return
   try {
     await apiFetch(`/admin/orders/${order.id}`, {
       method: 'PATCH',
@@ -89,29 +112,51 @@ onMounted(loadOverview)
 
 <template>
   <div class="admin-page">
+    <header class="admin-header">
+      <div class="container admin-header-inner">
+        <div class="admin-brand">
+          <img src="/images/myfeva-logo.png" alt="myfeva" />
+          <span class="admin-brand-divider"></span>
+          <span class="admin-brand-label">Administração</span>
+        </div>
+        <nav class="admin-nav" aria-label="Navegação administrativa">
+          <button :class="{ active: activeTab === 'cars' }" @click="activeTab = 'cars'"><Car :size="17" /> Viaturas</button>
+          <button :class="{ active: activeTab === 'orders' }" @click="activeTab = 'orders'"><ShoppingBag :size="17" /> Compras</button>
+          <button :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'"><Users :size="17" /> Utilizadores</button>
+          <button :class="{ active: activeTab === 'top' }" @click="activeTab = 'top'"><TrendingUp :size="17" /> Pesquisas</button>
+          <button :class="{ active: activeTab === 'messages' }" @click="activeTab = 'messages'"><Mail :size="17" /> Mensagens</button>
+        </nav>
+        <button class="admin-logout" @click="logout"><LogOut :size="17" /> Sair</button>
+      </div>
+    </header>
     <div class="admin-hero">
       <div class="container admin-hero-row">
         <div>
           <span class="admin-badge"><ShieldCheck :size="14" /> Painel Administrativo</span>
-          <h1>Gestão FevaLink / myfeva</h1>
-          <p>Bem-vindo, {{ auth.user?.name }}. Controle viaturas, compras, clientes e tendências em tempo real.</p>
+          <h1>Visão geral da myfeva</h1>
+          <p>Olá, {{ auth.user?.name }}. Acompanhe viaturas, compras e clientes num só lugar.</p>
         </div>
         <div class="admin-hero-actions">
           <button class="btn btn-outline-light" @click="loadOverview" :disabled="loading">
             <RefreshCw :size="16" /> Atualizar
           </button>
-          <RouterLink to="/sell" class="btn btn-primary">
+          <RouterLink v-if="!limitedMode" to="/sell" class="btn btn-primary">
             <PlusCircle :size="16" /> Nova Viatura
           </RouterLink>
+          <button v-else class="btn btn-primary" disabled title="Requer ligação ao servidor"><PlusCircle :size="16" /> Nova Viatura</button>
         </div>
       </div>
     </div>
 
     <div class="container admin-body">
-      <div v-if="error" class="admin-error">{{ error }}</div>
+      <div v-if="loading" class="admin-state"><RefreshCw :size="22" class="loading-icon" /><strong>A carregar dados do painel...</strong></div>
+      <div v-else-if="limitedMode" class="admin-limited-notice">
+        <div><strong>Ligação ao servidor indisponível</strong><p>A mostrar viaturas disponíveis localmente. Compras, utilizadores e alterações ficam indisponíveis até a API voltar a responder.</p></div>
+        <button class="btn btn-secondary" @click="loadOverview"><RefreshCw :size="16" /> Tentar novamente</button>
+      </div>
 
       <!-- KPI Cards -->
-      <div class="kpi-grid">
+      <div v-if="!loading" class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-icon kpi-orange"><Car :size="22" /></div>
           <div>
@@ -123,43 +168,34 @@ onMounted(loadOverview)
           <div class="kpi-icon kpi-blue"><Users :size="22" /></div>
           <div>
             <span class="kpi-label">Clientes Registados</span>
-            <strong class="kpi-val">{{ stats.totalClients }}</strong>
+            <strong class="kpi-val">{{ stats.totalClients ?? '—' }}</strong>
           </div>
         </div>
         <div class="kpi-card">
           <div class="kpi-icon kpi-purple"><ShoppingBag :size="22" /></div>
           <div>
             <span class="kpi-label">Compras / Reservas</span>
-            <strong class="kpi-val">{{ stats.totalOrders }}</strong>
+            <strong class="kpi-val">{{ stats.totalOrders ?? '—' }}</strong>
           </div>
         </div>
         <div class="kpi-card">
           <div class="kpi-icon kpi-green"><DollarSign :size="22" /></div>
           <div>
             <span class="kpi-label">Volume em Compras</span>
-            <strong class="kpi-val">{{ formatPrice(stats.totalRevenue) }}</strong>
+            <strong class="kpi-val">{{ stats.totalRevenue === null ? '—' : formatPrice(stats.totalRevenue) }}</strong>
           </div>
         </div>
       </div>
 
       <!-- Tabs -->
-      <div class="admin-tabs">
-        <button class="tab-btn" :class="{ active: activeTab === 'cars' }" @click="activeTab = 'cars'">
-          Viaturas ({{ cars.length }})
-        </button>
-        <button class="tab-btn" :class="{ active: activeTab === 'orders' }" @click="activeTab = 'orders'">
-          Compras ({{ orders.length }})
-        </button>
-        <button class="tab-btn" :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'">
-          Utilizadores ({{ users.length }})
-        </button>
-        <button class="tab-btn" :class="{ active: activeTab === 'top' }" @click="activeTab = 'top'">
-          <TrendingUp :size="15" /> Top Pesquisados
-        </button>
+      <div v-if="!loading" class="admin-section-heading">
+        <div><span>GESTÃO</span><h2>{{ { cars: 'Viaturas', orders: 'Compras e reservas', users: 'Utilizadores', top: 'Mais pesquisados' }[activeTab] }}</h2></div>
+        <span class="admin-section-count">{{ { cars: cars.length, orders: orders.length, users: users.length, top: topSearched.length }[activeTab] }} registos</span>
       </div>
 
       <!-- Tab: Cars -->
-      <div v-if="activeTab === 'cars'" class="panel-card">
+      <div v-if="!loading && activeTab === 'cars'" class="panel-card">
+        <p v-if="cars.length === 0" class="empty-msg">Ainda não existem viaturas para apresentar.</p>
         <div class="table-wrap">
           <table class="admin-table">
             <thead>
@@ -189,12 +225,13 @@ onMounted(loadOverview)
                     class="pill-btn"
                     :class="{ 'is-featured': car.featured }"
                     @click="toggleFeatured(car)"
+                    :disabled="limitedMode"
                   >
                     <Star :size="14" /> {{ car.featured ? 'Em Destaque' : 'Normal' }}
                   </button>
                 </td>
                 <td>
-                  <button class="icon-danger" @click="deleteCar(car)" title="Apagar">
+                  <button class="icon-danger" @click="deleteCar(car)" :disabled="limitedMode" title="Apagar">
                     <Trash2 :size="16" />
                   </button>
                 </td>
@@ -205,8 +242,9 @@ onMounted(loadOverview)
       </div>
 
       <!-- Tab: Orders -->
-      <div v-else-if="activeTab === 'orders'" class="panel-card">
-        <p v-if="orders.length === 0" class="empty-msg">Ainda não existem compras registadas.</p>
+      <div v-else-if="!loading && activeTab === 'orders'" class="panel-card">
+        <p v-if="limitedMode" class="empty-msg">Compras indisponíveis sem ligação ao servidor.</p>
+        <p v-else-if="orders.length === 0" class="empty-msg">Ainda não existem compras registadas.</p>
         <div v-else class="table-wrap">
           <table class="admin-table">
             <thead>
@@ -248,8 +286,10 @@ onMounted(loadOverview)
       </div>
 
       <!-- Tab: Users -->
-      <div v-else-if="activeTab === 'users'" class="panel-card">
-        <div class="table-wrap">
+      <div v-else-if="!loading && activeTab === 'users'" class="panel-card">
+        <p v-if="limitedMode" class="empty-msg">Utilizadores indisponíveis sem ligação ao servidor.</p>
+        <p v-else-if="users.length === 0" class="empty-msg">Ainda não existem utilizadores para apresentar.</p>
+        <div v-if="!limitedMode && users.length" class="table-wrap">
           <table class="admin-table">
             <thead>
               <tr>
@@ -276,8 +316,9 @@ onMounted(loadOverview)
       </div>
 
       <!-- Tab: Top Searched -->
-      <div v-else class="panel-card">
-        <p v-if="topSearched.length === 0" class="empty-msg">Ainda sem histórico de pesquisas/visualizações.</p>
+      <div v-else-if="!loading && activeTab === 'top'" class="panel-card">
+        <p v-if="limitedMode" class="empty-msg">Pesquisas indisponíveis sem ligação ao servidor.</p>
+        <p v-else-if="topSearched.length === 0" class="empty-msg">Ainda sem histórico de pesquisas/visualizações.</p>
         <div v-else class="top-grid">
           <RouterLink v-for="item in topSearched" :key="item.id" :to="`/car/${item.id}`" class="top-item">
             <img :src="item.image" :alt="item.title" />
@@ -289,25 +330,91 @@ onMounted(loadOverview)
           </RouterLink>
         </div>
       </div>
+
+      <!-- Tab: Messages -->
+      <div v-else-if="!loading && activeTab === 'messages'" class="panel-card">
+        <p v-if="limitedMode" class="empty-msg">Mensagens indisponíveis sem ligação ao servidor.</p>
+        <p v-else-if="messages.length === 0" class="empty-msg">Ainda não existem mensagens de contacto.</p>
+        <div v-else class="table-wrap">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>Remetente</th>
+                <th>Assunto</th>
+                <th>Mensagem</th>
+                <th>Data</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="msg in messages" :key="msg.id">
+                <td>
+                  <strong>{{ msg.name }}</strong>
+                  <small>{{ msg.email }} <span v-if="msg.phone">· {{ msg.phone }}</span></small>
+                </td>
+                <td>{{ msg.subject || '-' }}</td>
+                <td style="max-width: 340px;">{{ msg.message }}</td>
+                <td>{{ formatDate(msg.createdAt) }}</td>
+                <td>
+                  <button
+                    v-if="!msg.read"
+                    class="pill-btn"
+                    @click="apiFetch(`/admin/messages/${msg.id}/read`, { method: 'PATCH' }).then(() => { msg.read = true })"
+                  >
+                    Marcar lida
+                  </button>
+                  <span v-else class="role-badge role-user">Lida</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.admin-page { min-height: 80vh; background: var(--bg-main); padding-bottom: 64px; }
-.admin-hero { background: var(--bg-dark); color: #fff; padding: 40px 0; }
-.admin-hero h1 { color: #fff; font-size: 2rem; margin: 8px 0 4px; }
+.admin-page { min-height: 100vh; background: #f4f7fc; padding-bottom: 80px; }
+.admin-header { background: #fff; border-bottom: 1px solid #e2eaf5; box-shadow: 0 4px 20px rgba(10,32,67,.04); }
+.admin-header-inner { min-height: 84px; display: flex; align-items: center; gap: 32px; }
+.admin-brand { display: flex; align-items: center; gap: 15px; flex-shrink: 0; }
+.admin-brand img { width: 128px; height: 56px; object-fit: contain; }
+.admin-brand-divider { width: 1px; height: 30px; background: #dbe5f2; }
+.admin-brand-label { font-size: .84rem; font-weight: 750; color: #496080; letter-spacing: .01em; }
+.admin-nav { display: flex; justify-content: center; align-items: center; gap: 4px; flex: 1; }
+.admin-nav button { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; color: #536783; padding: 13px 16px; border-radius: 11px; font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.admin-nav button:hover { background: #f0f5fd; color: #0757cb; }
+.admin-nav button.active { background: #eaf2ff; color: #0757cb; }
+.admin-logout { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #dce5f2; background: #fff; color: #334b6c; border-radius: 11px; padding: 11px 15px; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.admin-logout:hover { background: #f6f9fe; }
+.admin-hero { background: linear-gradient(115deg, #081a38, #103e83); color: #fff; padding: 48px 0; }
+.admin-hero h1 { color: #fff; font-size: clamp(2rem, 3vw, 2.7rem); margin: 10px 0 7px; letter-spacing: -.035em; }
 .admin-hero p { color: #a7b4cc; font-size: 0.95rem; }
 .admin-hero-row { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }
 .admin-hero-actions { display: flex; gap: 12px; }
 .admin-badge { display: inline-flex; align-items: center; gap: 6px; background: rgba(245, 130, 11, 0.16); color: var(--primary); padding: 4px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
 .btn-outline-light { border: 1px solid rgba(255,255,255,0.25); color: #fff; background: transparent; padding: 10px 16px; border-radius: 10px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; }
 
-.admin-body { margin-top: 28px; }
+.admin-body { margin-top: 32px; }
+.admin-section-heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: 38px 0 16px; }
+.admin-section-heading span:first-child { font-size: .7rem; font-weight: 800; letter-spacing: .14em; color: #0757cb; }
+.admin-section-heading h2 { font-size: 1.45rem; margin-top: 4px; }
+.admin-section-count { color: #61728b; font-size: .82rem; font-weight: 650; }
 .admin-error { background: #fee2e2; color: #b91c1c; padding: 12px 16px; border-radius: 10px; margin-bottom: 20px; font-weight: 600; }
+.admin-state { min-height: 200px; background: #fff; border: 1px solid var(--border-color); border-radius: 18px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; text-align: center; padding: 30px; color: var(--text-dark); }
+.admin-state p { max-width: 500px; }
+.admin-state-error { border-color: #f1cdcd; }
+.admin-limited-notice { display: flex; align-items: center; justify-content: space-between; gap: 20px; background: #fff9ed; border: 1px solid #f5d8a7; border-radius: 16px; padding: 18px 22px; margin-bottom: 22px; }
+.admin-limited-notice strong { color: #8f5200; }
+.admin-limited-notice p { color: #765f42; font-size: .85rem; margin-top: 3px; }
+.admin-limited-notice .btn { flex-shrink: 0; }
+.admin-page button:disabled { opacity: .5; cursor: not-allowed; }
+.loading-icon { color: var(--secondary); animation: spin 1.2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 28px; }
-.kpi-card { background: #fff; border: 1px solid var(--border-card); border-radius: 16px; padding: 20px; display: flex; align-items: center; gap: 16px; box-shadow: var(--shadow-sm); }
+.kpi-card { background: #fff; border: 1px solid var(--border-card); border-radius: 18px; padding: 23px; display: flex; align-items: center; gap: 16px; box-shadow: 0 8px 26px rgba(15,42,82,.05); }
 .kpi-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
 .kpi-orange { background: rgba(245,130,11,0.12); color: var(--primary); }
 .kpi-blue { background: rgba(7,87,203,0.12); color: var(--secondary); }
@@ -320,7 +427,7 @@ onMounted(loadOverview)
 .tab-btn { background: #fff; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 10px 18px; border-radius: 10px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .tab-btn.active { background: var(--bg-dark); color: #fff; border-color: var(--bg-dark); }
 
-.panel-card { background: #fff; border: 1px solid var(--border-card); border-radius: 16px; padding: 20px; box-shadow: var(--shadow-sm); }
+.panel-card { background: #fff; border: 1px solid var(--border-card); border-radius: 18px; padding: 20px; box-shadow: 0 8px 26px rgba(15,42,82,.05); }
 .table-wrap { overflow-x: auto; }
 .admin-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .admin-table th { text-align: left; padding: 12px; color: var(--text-secondary); border-bottom: 1px solid var(--border-color); font-size: 0.8rem; text-transform: uppercase; }
@@ -346,4 +453,19 @@ onMounted(loadOverview)
 .top-item span { display: block; color: var(--primary); font-weight: 700; font-size: 0.88rem; }
 .top-item small { color: var(--text-secondary); font-size: 0.78rem; }
 .empty-msg { text-align: center; padding: 32px; color: var(--text-secondary); }
+@media (max-width: 1000px) {
+  .admin-header-inner { flex-wrap: wrap; gap: 0 12px; padding-top: 10px; }
+  .admin-brand { flex: 1; }
+  .admin-nav { order: 3; flex-basis: 100%; justify-content: flex-start; overflow-x: auto; padding: 4px 0 10px; }
+}
+@media (max-width: 620px) {
+  .admin-limited-notice { flex-direction: column; align-items: flex-start; }
+  .admin-brand-label, .admin-brand-divider { display: none; }
+  .admin-hero { padding: 36px 0; }
+  .admin-hero-actions { width: 100%; flex-wrap: wrap; }
+  .admin-nav button { padding: 10px 12px; }
+  .admin-logout { padding: 9px 11px; }
+  .admin-table { min-width: 700px; }
+}
 </style>
+

@@ -1,14 +1,17 @@
 <script setup>
-import { RouterView } from 'vue-router'
+import { RouterView, useRoute } from 'vue-router'
 import Navbar     from './components/Navbar.vue'
 import Footer     from './components/Footer.vue'
 import LoginModal from './components/LoginModal.vue'
+import { computed } from 'vue'
+const route = useRoute()
+const isAdminPage = computed(() => route.name === 'admin')
 </script>
 
 <template>
-  <div class="app-layout">
+  <div class="app-layout" :class="{ 'admin-layout': isAdminPage }">
     <!-- Navbar Header -->
-    <Navbar />
+    <Navbar v-if="!isAdminPage" />
 
     <!-- Main View Contents -->
     <main class="main-content">
@@ -20,10 +23,10 @@ import LoginModal from './components/LoginModal.vue'
     </main>
 
     <!-- Footer -->
-    <Footer />
+    <Footer v-if="!isAdminPage" />
 
     <!-- Global Login Modal (Teleport to body) -->
-    <LoginModal />
+    <LoginModal v-if="!isAdminPage" />
   </div>
 </template>
 
@@ -48,7 +51,7 @@ import LoginModal from './components/LoginModal.vue'
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background-color: var(--bg-primary);
+  background-color: var(--bg-main);
 }
 
 .main-content {

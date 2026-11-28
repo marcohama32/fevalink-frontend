@@ -2,12 +2,14 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
+import { useClientStore } from '../stores/client'
 import CarCard from '../components/CarCard.vue'
 import { Search, MapPin, SlidersHorizontal, ArrowUpDown, RefreshCw, Heart } from '@lucide/vue'
 
 const route = useRoute()
 const router = useRouter()
 const carsStore = useCarsStore()
+const client = useClientStore()
 
 // Filter states
 const search = ref('')
@@ -34,8 +36,14 @@ const uniqueLocations = computed(() => {
 // Initialize filters from query params
 const initFilters = () => {
   search.value = route.query.search || ''
+  selectedMake.value = route.query.make || ''
   selectedLocation.value = route.query.location || ''
+  maxPrice.value = route.query.maxPrice || ''
+  selectedCondition.value = route.query.condition || ''
   onlySaved.value = route.query.filter === 'saved'
+  if (search.value) {
+    client.trackActivity({ searchQuery: search.value })
+  }
 }
 
 onMounted(() => {
