@@ -1,8 +1,10 @@
 <script setup>
 import { ref } from 'vue'
 import { apiFetch } from '../services/api'
-import { Phone, MapPin, Mail, Clock, Send } from '@lucide/vue'
+import { useSettingsStore } from '../stores/settings'
+import { Phone, MapPin, Mail, Clock, Send, MessageCircle } from '@lucide/vue'
 
+const settingsStore = useSettingsStore()
 const form = ref({ name: '', email: '', phone: '', subject: '', message: '' })
 const sent = ref(false)
 const sending = ref(false)
@@ -50,9 +52,18 @@ const submit = async () => {
             <div class="ct-info-card">
               <div class="ct-info-icon-box"><Phone class="ct-info-icon" /></div>
               <div>
-                <h4>Telefone</h4>
-                <a href="tel:+258840000000">+258 84 000 0000</a>
-                <a href="tel:+258860000000">+258 86 000 0000</a>
+                <h4>Telefone &amp; WhatsApp</h4>
+                <a :href="'tel:' + settingsStore.settings.phonePrimary.replace(/\s+/g, '')">{{ settingsStore.settings.phonePrimary }}</a>
+                <a v-if="settingsStore.settings.phoneSecondary" :href="'tel:' + settingsStore.settings.phoneSecondary.replace(/\s+/g, '')">{{ settingsStore.settings.phoneSecondary }}</a>
+                <a
+                  v-if="settingsStore.settings.whatsappNumber"
+                  :href="settingsStore.whatsappUrl"
+                  target="_blank"
+                  rel="noopener"
+                  style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0;padding:5px 10px;border-radius:8px;font-weight:700;font-size:0.82rem;"
+                >
+                  <MessageCircle :size="14" /> Conversar no WhatsApp
+                </a>
               </div>
             </div>
 
@@ -60,8 +71,8 @@ const submit = async () => {
               <div class="ct-info-icon-box"><Mail class="ct-info-icon" /></div>
               <div>
                 <h4>Email</h4>
-                <a href="mailto:info@fevalink.co.mz">info@fevalink.co.mz</a>
-                <a href="mailto:suporte@fevalink.co.mz">suporte@fevalink.co.mz</a>
+                <a :href="'mailto:' + settingsStore.settings.emailPrimary">{{ settingsStore.settings.emailPrimary }}</a>
+                <a v-if="settingsStore.settings.emailSupport" :href="'mailto:' + settingsStore.settings.emailSupport">{{ settingsStore.settings.emailSupport }}</a>
               </div>
             </div>
 
@@ -69,8 +80,8 @@ const submit = async () => {
               <div class="ct-info-icon-box"><MapPin class="ct-info-icon" /></div>
               <div>
                 <h4>Morada</h4>
-                <span>Av. Julius Nyerere, nº 123</span>
-                <span>Maputo, Moçambique</span>
+                <span>{{ settingsStore.settings.addressLine1 }}</span>
+                <span>{{ settingsStore.settings.addressLine2 }}</span>
               </div>
             </div>
 
@@ -78,16 +89,16 @@ const submit = async () => {
               <div class="ct-info-icon-box"><Clock class="ct-info-icon" /></div>
               <div>
                 <h4>Horário</h4>
-                <span>Segunda – Sexta: 8:00 – 18:00</span>
-                <span>Sábado: 8:00 – 13:00</span>
+                <span>{{ settingsStore.settings.hoursWeekdays }}</span>
+                <span v-if="settingsStore.settings.hoursSaturday">{{ settingsStore.settings.hoursSaturday }}</span>
               </div>
             </div>
           </div>
 
           <!-- Map placeholder -->
-          <div class="ct-map-box">
+          <div v-if="settingsStore.settings.mapEmbedUrl" class="ct-map-box">
             <iframe
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3825.8!2d32.59!3d-25.96!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMjXCsDU3JzQ2LjkiUyAzMsKwMzUnMjMuOSJF!5e0!3m2!1spt!2smz!4v1"
+              :src="settingsStore.settings.mapEmbedUrl"
               width="100%"
               height="220"
               style="border:0; border-radius:12px;"

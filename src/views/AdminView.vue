@@ -5,6 +5,7 @@ import { apiFetch } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useCarsStore } from '../stores/cars'
 import { useClientStore } from '../stores/client'
+import { useSettingsStore } from '../stores/settings'
 import VerificationBanner from '../components/VerificationBanner.vue'
 import { compressImageFiles } from '../utils/imageUpload'
 import { ALL_CAR_MAKES, DEFAULT_CAR_FEATURES, getModelsForMake } from '../data/carCatalog'
@@ -17,6 +18,7 @@ import {
 const auth = useAuthStore()
 const carsStore = useCarsStore()
 const client = useClientStore()
+const settingsStore = useSettingsStore()
 const router = useRouter()
 const route = useRoute()
 const logout = () => { auth.logout(); client.clear(); router.push('/login') }
@@ -32,7 +34,8 @@ const adminTabRoutes = {
   users: '/admin/utilizadores',
   top: '/admin/pesquisas',
   messages: '/admin/mensagens',
-  blog: '/admin/blog'
+  blog: '/admin/blog',
+  contact: '/admin/contacto'
 }
 const setTab = (tab) => {
   router.push(adminTabRoutes[tab] || '/admin/viaturas')
@@ -46,6 +49,41 @@ const users = ref([])
 const topSearched = ref([])
 const messages = ref([])
 const blogPosts = ref([])
+const companyForm = ref({ ...settingsStore.settings })
+const settingsSaving = ref(false)
+const settingsSavedMsg = ref('')
+
+const saveCompanySettings = async () => {
+  settingsSaving.value = true
+  settingsSavedMsg.value = ''
+  try {
+    const data = await apiFetch('/admin/settings', {
+      method: 'PUT',
+      body: JSON.stringify(companyForm.value)
+    })
+    if (data?.settings) {
+      companyForm.value = { ...data.settings }
+      settingsStore.settings = { ...data.settings }
+    }
+    settingsSavedMsg.value = 'Dados de contacto e empresa atualizados com sucesso!'
+  } catch (err) {
+    alert(err.message || 'Erro ao guardar dados da empresa.')
+  } finally {
+    settingsSaving.value = false
+  }
+}
+
+const deleteMessage = (msg) => {
+  if (readOnly.value) return
+  openConfirmModal({
+    title: 'Apagar Mensagem',
+    message: `Apagar a mensagem de "${msg.name}" (${msg.email})?`,
+    action: async () => {
+      await apiFetch(`/admin/messages/${msg.id}`, { method: 'DELETE' })
+      messages.value = messages.value.filter((m) => m.id !== msg.id)
+    }
+  })
+}
 
 // ─── Cars CRUD Modal ─────────────────────────────────────────
 const showCarModal = ref(false)
@@ -395,6 +433,7 @@ const loadOverview = async () => {
     topSearched.value = data.topSearched || []
     messages.value = data.messages || []
     blogPosts.value = data.blogPosts || []
+    if (data.settings) companyForm.value = { ...data.settings }
   } catch (err) {
     error.value = err.message || 'Erro ao carregar painel administrativo.'
     limitedMode.value = true
@@ -607,6 +646,7 @@ onMounted(() => {
           orders.value = data.orders || []
           messages.value = data.messages || []
     blogPosts.value = data.blogPosts || []
+    if (data.settings) companyForm.value = { ...data.settings }
         })
         .catch(() => {})
     }
@@ -641,6 +681,7 @@ watch(() => auth.isVerified, (verified) => {
           <button :class="{ active: activeTab === 'top' }" @click="setTab('top')"><TrendingUp :size="17" /> Pesquisas</button>
           <button :class="{ active: activeTab === 'messages' }" @click="setTab('messages')"><Mail :size="17" /> Mensagens</button>
           <button :class="{ active: activeTab === 'blog' }" @click="setTab('blog')"><FileText :size="17" /> Blog</button>
+          <button :class="{ active: activeTab === 'contact' }" @click="setTab('contact')"><MapPin :size="17" /> Empresa</button>
         </nav>
         <button class="admin-logout" @click="logout"><LogOut :size="17" /> Sair</button>
       </div>
@@ -716,10 +757,10 @@ watch(() => auth.isVerified, (verified) => {
       <div v-if="!loading" class="admin-section-heading">
         <div>
           <span>GESTÃO</span>
-          <h2>{{ { cars: 'Viaturas', orders: 'Compras e reservas', users: 'Utilizadores', top: 'Mais pesquisados', messages: 'Mensagens', blog: 'Artigos do Blog' }[activeTab] }}</h2>
+          <h2>{{ { cars: 'Viaturas', orders: 'Compras e reservas', users: 'Utilizadores', top: 'Mais pesquisados', messages: 'Mensagens', blog: 'Artigos do Blog', contact: 'Dados de Contacto e Empresa' }[activeTab] }}</h2>
         </div>
         <div class="section-actions">
-          <span class="admin-section-count">{{ { cars: cars.length, orders: orders.length, users: users.length, top: topSearched.length, messages: messages.length, blog: blogPosts.length }[activeTab] }} registos</span>
+          <span v-if="activeTab !== 'contact'" class="admin-section-count">{{ { cars: cars.length, orders: orders.length, users: users.length, top: topSearched.length, messages: messages.length, blog: blogPosts.length }[activeTab] }} registos</span>
           <button v-if="activeTab === 'cars' && !readOnly" class="btn btn-primary btn-sm" @click="openNewCarModal">
             <PlusCircle :size="15" /> Adicionar Viatura
           </button>
@@ -948,7 +989,7 @@ watch(() => auth.isVerified, (verified) => {
                 <td>{{ msg.subject || '-' }}</td>
                 <td style="max-width: 340px;">{{ msg.message }}</td>
                 <td>{{ formatDate(msg.createdAt) }}</td>
-                <td>
+                <td class="actions-cell">
                   <button
                     v-if="!msg.read"
                     class="pill-btn"
@@ -958,6 +999,9 @@ watch(() => auth.isVerified, (verified) => {
                     Marcar lida
                   </button>
                   <span v-else class="role-badge role-user">Lida</span>
+                  <button class="icon-danger" :disabled="readOnly" @click="deleteMessage(msg)" title="Apagar">
+                    <Trash2 :size="15" />
+                  </button>
                 </td>
               </tr>
             </tbody>
@@ -1014,6 +1058,34 @@ watch(() => auth.isVerified, (verified) => {
             </tbody>
           </table>
         </div>
+      </div>
+      <!-- Tab: Company Contact Settings -->
+      <div v-else-if="!loading && activeTab === 'contact'" class="panel-card">
+        <p v-if="limitedMode" class="empty-msg">Definições indisponíveis sem ligação ao servidor.</p>
+        <form v-else @submit.prevent="saveCompanySettings" class="crud-form">
+          <p v-if="settingsSavedMsg" style="background:#d1fae5;color:#065f46;padding:10px 14px;border-radius:10px;font-weight:600;">{{ settingsSavedMsg }}</p>
+          <div class="crud-grid">
+            <label>Telefone Principal *<input v-model="companyForm.phonePrimary" required /></label>
+            <label>Telefone Secundário<input v-model="companyForm.phoneSecondary" /></label>
+            <label>WhatsApp (com indicativo, ex: 258840000000) *<input v-model="companyForm.whatsappNumber" required /></label>
+            <label>Email Principal *<input v-model="companyForm.emailPrimary" type="email" required /></label>
+            <label>Email de Suporte<input v-model="companyForm.emailSupport" type="email" /></label>
+            <label>Morada (Linha 1) *<input v-model="companyForm.addressLine1" required /></label>
+            <label>Morada (Cidade / País) *<input v-model="companyForm.addressLine2" required /></label>
+            <label>Horário Semana *<input v-model="companyForm.hoursWeekdays" required /></label>
+            <label>Horário Sábado<input v-model="companyForm.hoursSaturday" /></label>
+            <label>Horário Barra Superior<input v-model="companyForm.hoursNavbar" /></label>
+            <label>Facebook URL<input v-model="companyForm.facebookUrl" /></label>
+            <label>Instagram URL<input v-model="companyForm.instagramUrl" /></label>
+            <label>X (Twitter) URL<input v-model="companyForm.xUrl" /></label>
+          </div>
+          <label>Google Maps Embed URL<input v-model="companyForm.mapEmbedUrl" placeholder="https://www.google.com/maps/embed?..." /></label>
+          <div class="crud-actions">
+            <button type="submit" class="btn btn-primary" :disabled="settingsSaving || readOnly">
+              {{ settingsSaving ? 'A guardar...' : 'Guardar Dados da Empresa' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 

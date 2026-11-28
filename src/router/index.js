@@ -35,6 +35,7 @@ const router = createRouter({
     { path: '/admin/pesquisas', name: 'admin-top', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true, adminTab: 'top' } },
     { path: '/admin/mensagens', name: 'admin-messages', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true, adminTab: 'messages' } },
     { path: '/admin/blog', name: 'admin-blog', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true, adminTab: 'blog' } },
+    { path: '/admin/contacto', name: 'admin-contact', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true, adminTab: 'contact' } },
   ],
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition

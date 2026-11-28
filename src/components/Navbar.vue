@@ -5,6 +5,7 @@ import { useCarsStore } from '../stores/cars'
 import { useUIStore } from '../stores/ui'
 import { useAuthStore } from '../stores/auth'
 import { useClientStore } from '../stores/client'
+import { useSettingsStore } from '../stores/settings'
 import { 
   Car, Heart, Search, ShoppingBag, ShoppingCart, User, Phone, Clock, 
   Globe, Menu, X 
@@ -15,6 +16,7 @@ const carsStore = useCarsStore()
 const ui = useUIStore()
 const auth = useAuthStore()
 const client = useClientStore()
+const settingsStore = useSettingsStore()
 const isMenuOpen = ref(false)
 
 const handleSearchClick = async () => {
@@ -48,34 +50,34 @@ const toggleMenu = () => {
     <div class="top-bar">
       <div class="container top-bar-container">
         <div class="social-links">
-          <a href="#" class="top-social-icon" aria-label="Facebook">
+          <a :href="settingsStore.settings.facebookUrl" target="_blank" rel="noopener" class="top-social-icon" aria-label="Facebook">
             <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"></path>
             </svg>
           </a>
-          <a href="#" class="top-social-icon" aria-label="X">
+          <a :href="settingsStore.settings.xUrl" target="_blank" rel="noopener" class="top-social-icon" aria-label="X">
             <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
               <path d="M4 4l11.733 16h4.267l-11.733 -16z"></path>
               <path d="M4 20l6.768 -6.768m2.46 -2.46l6.772 -6.772"></path>
             </svg>
           </a>
-          <a href="#" class="top-social-icon" aria-label="Instagram">
+          <a :href="settingsStore.settings.instagramUrl" target="_blank" rel="noopener" class="top-social-icon" aria-label="Instagram">
             <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
               <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
               <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
               <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
             </svg>
           </a>
-          <a href="#" class="top-social-icon" aria-label="Website"><Globe :size="14" /></a>
+          <a :href="settingsStore.whatsappUrl" target="_blank" rel="noopener" class="top-social-icon" aria-label="WhatsApp"><Globe :size="14" /></a>
         </div>
         <div class="utility-info">
           <div class="info-item">
             <Phone :size="14" class="info-icon" />
-            <a href="tel:+258840000000">+258 84 000 0000</a>
+            <a :href="'tel:' + settingsStore.settings.phonePrimary.replace(/\s+/g, '')">{{ settingsStore.settings.phonePrimary }}</a>
           </div>
           <div class="info-item">
             <Clock :size="14" class="info-icon" />
-            <span>Seg - Sáb: 8:00 - 18:00 (Dom Fechado)</span>
+            <span>{{ settingsStore.settings.hoursNavbar }}</span>
           </div>
 
         </div>
