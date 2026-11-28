@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useClientStore } from '../stores/client'
-import { ShoppingCart, Package, TrendingUp, Heart, Trash2, CheckCircle2 } from '@lucide/vue'
+import { ShoppingCart, Package, TrendingUp, Heart, Trash2, CheckCircle2, Mail } from '@lucide/vue'
 
 const auth = useAuthStore()
 const client = useClientStore()
@@ -13,6 +13,21 @@ const paymentMethod = ref('Reserva / Transferência')
 const notes = ref('')
 const checkoutLoading = ref(false)
 const checkoutSuccess = ref('')
+const nlToggling = ref(false)
+const nlNotice = ref('')
+
+const handleToggleNewsletter = async () => {
+  nlToggling.value = true
+  nlNotice.value = ''
+  try {
+    const res = await client.toggleNewsletter()
+    nlNotice.value = res.message || ''
+  } catch (err) {
+    alert(err.message || 'Erro ao atualizar preferência da newsletter.')
+  } finally {
+    nlToggling.value = false
+  }
+}
 
 const formatPrice = (v) =>
   new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
@@ -190,6 +205,31 @@ onMounted(() => {
           </RouterLink>
         </div>
       </div>
+
+      <!-- Preferências de Newsletter -->
+      <div class="panel-card newsletter-pref-card">
+        <div class="nl-pref-info">
+          <div class="nl-pref-icon"><Mail :size="20" /></div>
+          <div>
+            <strong>Newsletter myfeva</strong>
+            <p>
+              Estado para <strong>{{ auth.user?.email }}</strong>:
+              <span :class="client.newsletterSubscribed ? 'nl-badge-on' : 'nl-badge-off'">
+                {{ client.newsletterSubscribed ? 'Subscrito (a receber novidades)' : 'Subscrição cancelada' }}
+              </span>
+            </p>
+            <small v-if="nlNotice" class="nl-notice">{{ nlNotice }}</small>
+          </div>
+        </div>
+        <button
+          class="btn"
+          :class="client.newsletterSubscribed ? 'btn-cancel-nl' : 'btn-primary'"
+          :disabled="nlToggling"
+          @click="handleToggleNewsletter"
+        >
+          {{ nlToggling ? 'A atualizar...' : (client.newsletterSubscribed ? 'Cancelar Subscrição' : 'Ativar Newsletter') }}
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -207,6 +247,16 @@ onMounted(() => {
 .client-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
 .tab-btn { background: #fff; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 10px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+.newsletter-pref-card { margin-top: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.nl-pref-info { display: flex; align-items: center; gap: 14px; }
+.nl-pref-icon { width: 42px; height: 42px; border-radius: 10px; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.nl-pref-info p { margin: 2px 0 0; font-size: 0.88rem; }
+.nl-badge-on { color: #059669; font-weight: 700; }
+.nl-badge-off { color: var(--text-secondary); font-weight: 600; }
+.nl-notice { display: block; color: var(--secondary); font-weight: 600; margin-top: 4px; }
+.btn-cancel-nl { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; padding: 10px 16px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+.btn-cancel-nl:hover { background: #fecaca; }
 
 .panel-card { background: #fff; border: 1px solid var(--border-card); border-radius: 16px; padding: 24px; box-shadow: var(--shadow-sm); }
 .empty-box { text-align: center; padding: 40px 16px; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; gap: 10px; }

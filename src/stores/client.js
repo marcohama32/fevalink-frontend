@@ -8,6 +8,7 @@ export const useClientStore = defineStore('client', () => {
   const orders = ref([])
   const favorites = ref([])
   const topSearched = ref([])
+  const newsletterSubscribed = ref(false)
   const loading = ref(false)
 
   const cartCount = computed(() => cart.value.length)
@@ -18,6 +19,7 @@ export const useClientStore = defineStore('client', () => {
     orders.value = []
     favorites.value = []
     topSearched.value = []
+    newsletterSubscribed.value = false
   }
 
   const loadDashboard = async () => {
@@ -33,9 +35,16 @@ export const useClientStore = defineStore('client', () => {
       orders.value = data.orders || []
       favorites.value = data.favorites || []
       topSearched.value = data.topSearched || []
+      newsletterSubscribed.value = Boolean(data.newsletterSubscribed)
     } finally {
       loading.value = false
     }
+  }
+
+  const toggleNewsletter = async () => {
+    const data = await apiFetch('/client/newsletter/toggle', { method: 'POST' })
+    newsletterSubscribed.value = Boolean(data.subscribed)
+    return data
   }
 
   const addToCart = async (carId) => {
@@ -87,11 +96,13 @@ export const useClientStore = defineStore('client', () => {
     orders,
     favorites,
     topSearched,
+    newsletterSubscribed,
     loading,
     cartCount,
     cartTotal,
     clear,
     loadDashboard,
+    toggleNewsletter,
     addToCart,
     removeFromCart,
     checkout,
