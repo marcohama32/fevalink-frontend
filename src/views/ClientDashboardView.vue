@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useClientStore } from '../stores/client'
-import { ShoppingCart, Package, TrendingUp, Heart, Trash2, CheckCircle2, Mail } from '@lucide/vue'
+import { ShoppingCart, Package, TrendingUp, Heart, Trash2, CheckCircle2, Mail, MapPin, FileText, ExternalLink } from '@lucide/vue'
 
 const auth = useAuthStore()
 const client = useClientStore()
@@ -40,8 +40,32 @@ const formatDate = (iso) =>
 const statusLabel = {
   pending: 'Pendente',
   confirmed: 'Confirmada',
+  documentation: 'Documentação',
+  in_transit: 'Em Trânsito',
+  ready_for_pickup: 'Pronta p/ Levantamento',
   completed: 'Concluída',
   cancelled: 'Cancelada'
+}
+
+const trackingSteps = [
+  { key: 'pending', label: 'Pedido' },
+  { key: 'confirmed', label: 'Confirmado' },
+  { key: 'documentation', label: 'Documentação' },
+  { key: 'in_transit', label: 'Em Trânsito' },
+  { key: 'ready_for_pickup', label: 'Pronto' },
+  { key: 'completed', label: 'Concluído' }
+]
+
+const getStepIndex = (stage) => {
+  const idx = trackingSteps.findIndex((s) => s.key === stage)
+  return idx === -1 ? 0 : idx
+}
+
+const getMapsUrl = (geo) => {
+  if (!geo) return ''
+  if (geo.lat && geo.lng) return `https://www.google.com/maps?q=${geo.lat},${geo.lng}`
+  if (geo.label) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(geo.label)}`
+  return ''
 }
 
 const finalizeOrder = async () => {
@@ -160,7 +184,52 @@ onMounted(() => {
                 <strong>Compra #{{ order.id }}</strong>
                 <small>{{ formatDate(order.createdAt) }} · {{ order.paymentMethod }}</small>
               </div>
-              <span class="status-pill" :class="`st-${order.status}`">{{ statusLabel[order.status] || order.status }}</span>
+              <span class="status-pill" :class="`st-${order.status}`">{{ statusLabel[order.trackingStage || order.status] || order.status }}</span>
+            </div>
+
+            <!-- Timeline de Acompanhamento -->
+            <div v-if="order.status !== 'cancelled'" class="order-timeline">
+              <div
+                v-for="(step, sIdx) in trackingSteps"
+                :key="step.key"
+                class="tl-step"
+                :class="{ done: sIdx <= getStepIndex(order.trackingStage || order.status) }"
+              >
+                <span class="tl-dot"></span>
+                <small>{{ step.label }}</small>
+              </div>
+            </div>
+
+            <p v-if="order.trackingNotes" class="order-note">
+              <strong>Atualização:</strong> {{ order.trackingNotes }}
+            </p>
+
+            <!-- Localização Geográfica da Viatura -->
+            <div v-if="order.geoLocation && (order.geoLocation.label || (order.geoLocation.lat && order.geoLocation.lng))" class="order-geo">
+              <div class="geo-row">
+                <span><MapPin :size="15" /> <strong>Localização da Viatura:</strong> {{ order.geoLocation.label || `${order.geoLocation.lat}, ${order.geoLocation.lng}` }}</span>
+                <a :href="getMapsUrl(order.geoLocation)" target="_blank" rel="noopener" class="geo-link">
+                  Ver no Mapa <ExternalLink :size="13" />
+                </a>
+              </div>
+            </div>
+
+            <!-- Documentos da Compra -->
+            <div v-if="order.documents && order.documents.length" class="order-docs">
+              <strong><FileText :size="14" /> Documentos disponíveis:</strong>
+              <div class="docs-list">
+                <a
+                  v-for="doc in order.documents"
+                  :key="doc.id"
+                  :href="doc.dataUrl"
+                  :download="doc.name"
+                  target="_blank"
+                  rel="noopener"
+                  class="doc-chip"
+                >
+                  <FileText :size="13" /> {{ doc.name }}
+                </a>
+              </div>
             </div>
             <div class="order-items">
               <div v-for="(item, idx) in order.items" :key="idx" class="order-item">
@@ -267,6 +336,23 @@ onMounted(() => {
 .nl-notice { display: block; color: var(--secondary); font-weight: 600; margin-top: 4px; }
 .btn-cancel-nl { background: #fee2e2; color: #dc2626; border: 1px solid #fecaca; padding: 10px 16px; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .btn-cancel-nl:hover { background: #fecaca; }
+.order-timeline { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0; padding: 10px 8px; background: #f8fafc; border-radius: 10px; }
+@media (max-width: 640px) { .order-timeline { grid-template-columns: repeat(3, 1fr); } }
+.tl-step { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; opacity: 0.4; }
+.tl-step.done { opacity: 1; }
+.tl-dot { width: 12px; height: 12px; border-radius: 50%; background: #cbd5e1; border: 2px solid #fff; box-shadow: 0 0 0 1px #cbd5e1; }
+.tl-step.done .tl-dot { background: var(--primary); box-shadow: 0 0 0 2px rgba(245,130,11,0.3); }
+.tl-step small { font-size: 0.72rem; font-weight: 600; color: var(--text-dark); }
+.order-note { font-size: 0.85rem; color: var(--text-dark); background: #fffbeb; border: 1px solid #fde68a; padding: 8px 12px; border-radius: 8px; margin: 8px 0; }
+.order-geo { margin: 8px 0; padding: 10px 12px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; font-size: 0.85rem; }
+.geo-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.geo-row span { display: inline-flex; align-items: center; gap: 6px; color: #1e3a8a; }
+.geo-link { display: inline-flex; align-items: center; gap: 4px; color: var(--secondary); font-weight: 700; }
+.order-docs { margin: 10px 0; font-size: 0.84rem; }
+.order-docs strong { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.docs-list { display: flex; gap: 8px; flex-wrap: wrap; }
+.doc-chip { display: inline-flex; align-items: center; gap: 5px; background: #f1f5f9; border: 1px solid var(--border-color); padding: 6px 10px; border-radius: 8px; font-weight: 600; font-size: 0.8rem; color: var(--text-dark); }
+.doc-chip:hover { border-color: var(--primary); color: var(--primary); }
 
 .panel-card { background: #fff; border: 1px solid var(--border-card); border-radius: 16px; padding: 24px; box-shadow: var(--shadow-sm); }
 .empty-box { text-align: center; padding: 40px 16px; color: var(--text-secondary); display: flex; flex-direction: column; align-items: center; gap: 10px; }

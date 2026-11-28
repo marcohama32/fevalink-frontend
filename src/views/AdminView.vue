@@ -10,7 +10,7 @@ import { compressImageFiles } from '../utils/imageUpload'
 import { ALL_CAR_MAKES, DEFAULT_CAR_FEATURES, getModelsForMake } from '../data/carCatalog'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
-  RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload, AlertTriangle
+  RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload, AlertTriangle, FileText, MapPin
 } from '@lucide/vue'
 
 const auth = useAuthStore()
@@ -346,15 +346,142 @@ const deleteCar = (car) => {
 }
 
 const updateOrderStatus = async (order, status) => {
-  if (limitedMode.value) return
+  if (readOnly.value) return
   try {
-    await apiFetch(`/admin/orders/${order.id}`, {
+    const data = await apiFetch(`/admin/orders/${order.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ status })
     })
-    order.status = status
+    order.status = data.order.status
+    order.trackingStage = data.order.trackingStage
   } catch (err) {
     alert(err.message)
+  }
+}
+
+// ─── Order Tracking, Documents & Geo Modal ───────────────────
+const showOrderModal = ref(false)
+const activeOrder = ref(null)
+const orderSaving = ref(false)
+const orderFormError = ref('')
+const orderDocName = ref('')
+const orderDocUploading = ref(false)
+const orderForm = ref({
+  trackingStage: 'pending',
+  trackingNotes: '',
+  geoLabel: '',
+  geoLat: '',
+  geoLng: '',
+  documents: []
+})
+
+const openOrderModal = (order) => {
+  activeOrder.value = order
+  orderFormError.value = ''
+  orderDocName.value = ''
+  orderForm.value = {
+    trackingStage: order.trackingStage || order.status || 'pending',
+    trackingNotes: order.trackingNotes || '',
+    geoLabel: order.geoLocation?.label || '',
+    geoLat: order.geoLocation?.lat ?? '',
+    geoLng: order.geoLocation?.lng ?? '',
+    documents: Array.isArray(order.documents) ? [...order.documents] : []
+  }
+  showOrderModal.value = true
+}
+
+const useMyGps = () => {
+  if (!navigator.geolocation) {
+    orderFormError.value = 'Geolocalização não suportada neste browser.'
+    return
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      orderForm.value.geoLat = Number(pos.coords.latitude.toFixed(6))
+      orderForm.value.geoLng = Number(pos.coords.longitude.toFixed(6))
+    },
+    () => {
+      orderFormError.value = 'Não foi possível obter a localização GPS.'
+    }
+  )
+}
+
+const saveOrderDetails = async () => {
+  if (!activeOrder.value) return
+  orderSaving.value = true
+  orderFormError.value = ''
+  try {
+    const data = await apiFetch(`/admin/orders/${activeOrder.value.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        trackingStage: orderForm.value.trackingStage,
+        trackingNotes: orderForm.value.trackingNotes,
+        geoLocation: {
+          label: orderForm.value.geoLabel,
+          lat: orderForm.value.geoLat,
+          lng: orderForm.value.geoLng
+        }
+      })
+    })
+    Object.assign(activeOrder.value, {
+      status: data.order.status,
+      trackingStage: data.order.trackingStage,
+      trackingNotes: data.order.trackingNotes,
+      geoLocation: data.order.geoLocation
+    })
+    showOrderModal.value = false
+  } catch (err) {
+    orderFormError.value = err.message || 'Erro ao atualizar compra.'
+  } finally {
+    orderSaving.value = false
+  }
+}
+
+const handleOrderDocUpload = (e) => {
+  const file = e.target.files?.[0]
+  if (!file || !activeOrder.value) return
+  if (file.size > 4 * 1024 * 1024) {
+    orderFormError.value = 'O documento deve ter no máximo 4 MB.'
+    e.target.value = ''
+    return
+  }
+  const reader = new FileReader()
+  reader.onload = async () => {
+    orderDocUploading.value = true
+    orderFormError.value = ''
+    try {
+      const docTitle = orderDocName.value.trim() || file.name
+      const data = await apiFetch(`/admin/orders/${activeOrder.value.id}/documents`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: docTitle,
+          type: file.type || 'application/pdf',
+          dataUrl: reader.result
+        })
+      })
+      orderForm.value.documents = data.documents || []
+      activeOrder.value.documents = data.documents || []
+      orderDocName.value = ''
+    } catch (err) {
+      orderFormError.value = err.message || 'Erro ao enviar documento.'
+    } finally {
+      orderDocUploading.value = false
+      e.target.value = ''
+    }
+  }
+  reader.readAsDataURL(file)
+}
+
+const removeOrderDoc = async (docId) => {
+  if (!activeOrder.value) return
+  try {
+    const data = await apiFetch(`/admin/orders/${activeOrder.value.id}/documents/${docId}`, {
+      method: 'DELETE'
+    })
+    orderForm.value.documents = data.documents || []
+    activeOrder.value.documents = data.documents || []
+  } catch (err) {
+    orderFormError.value = err.message || 'Erro ao remover documento.'
   }
 }
 
@@ -570,6 +697,7 @@ watch(() => auth.isVerified, (verified) => {
                 <th>Total</th>
                 <th>Data</th>
                 <th>Estado</th>
+                <th>Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -600,6 +728,11 @@ watch(() => auth.isVerified, (verified) => {
                     <option value="completed">Concluída</option>
                     <option value="cancelled">Cancelada</option>
                   </select>
+                </td>
+                <td>
+                  <button class="pill-btn" :disabled="readOnly" @click="openOrderModal(order)">
+                    <FileText :size="14" /> Gerir ({{ (order.documents || []).length }})
+                  </button>
                 </td>
               </tr>
             </tbody>
@@ -885,6 +1018,89 @@ watch(() => auth.isVerified, (verified) => {
             <button type="button" class="btn btn-outline" @click="showUserModal = false">Cancelar</button>
             <button type="submit" class="btn btn-primary" :disabled="userSaving">
               {{ userSaving ? 'A guardar...' : 'Guardar Utilizador' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Modal: Order Tracking, Documents & Geo -->
+    <div v-if="showOrderModal && activeOrder" class="crud-backdrop" @click.self="showOrderModal = false">
+      <div class="crud-modal">
+        <div class="crud-modal-head">
+          <h3>Gestão da Compra #{{ activeOrder.id }} — {{ activeOrder.customerName }}</h3>
+          <button class="crud-close" @click="showOrderModal = false"><X :size="18" /></button>
+        </div>
+        <div v-if="orderFormError" class="admin-error">{{ orderFormError }}</div>
+
+        <form @submit.prevent="saveOrderDetails" class="crud-form">
+          <div class="crud-grid">
+            <label>Etapa de Acompanhamento
+              <select v-model="orderForm.trackingStage">
+                <option value="pending">1. Pendente</option>
+                <option value="confirmed">2. Confirmada</option>
+                <option value="documentation">3. Documentação / Despacho</option>
+                <option value="in_transit">4. Em Trânsito</option>
+                <option value="ready_for_pickup">5. Pronta para Levantamento</option>
+                <option value="completed">6. Concluída</option>
+                <option value="cancelled">Cancelada</option>
+              </select>
+            </label>
+            <label>Localização Geográfica do Carro
+              <input v-model="orderForm.geoLabel" placeholder="Ex: Porto de Maputo / Parque Matola" />
+            </label>
+            <label>Latitude
+              <input v-model="orderForm.geoLat" type="number" step="any" placeholder="-25.9692" />
+            </label>
+            <label>Longitude
+              <input v-model="orderForm.geoLng" type="number" step="any" placeholder="32.5732" />
+            </label>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="pill-btn" @click="useMyGps">
+              <MapPin :size="14" /> Usar minha localização GPS
+            </button>
+            <a
+              v-if="orderForm.geoLat && orderForm.geoLng"
+              :href="`https://www.google.com/maps?q=${orderForm.geoLat},${orderForm.geoLng}`"
+              target="_blank"
+              rel="noopener"
+              style="font-size:0.84rem;color:var(--secondary);font-weight:700;"
+            >
+              Ver ponto no Google Maps
+            </a>
+          </div>
+
+          <label>Nota de Acompanhamento (visível para o cliente)
+            <textarea v-model="orderForm.trackingNotes" rows="2" placeholder="Ex: Despacho aduaneiro concluído, viatura pronta para entrega."></textarea>
+          </label>
+
+          <div class="upload-box">
+            <strong style="display:block;margin-bottom:8px;font-size:0.88rem;">Documentos da Compra (Fatura, DUA, Livrete, PDF ou Foto)</strong>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input v-model="orderDocName" placeholder="Nome do documento (ex: Fatura #1)" style="flex:1;min-width:180px;padding:8px 10px;border:1px solid var(--border-color);border-radius:8px;" />
+              <label class="btn btn-outline btn-sm" style="cursor:pointer;margin:0;">
+                <Upload :size="14" /> {{ orderDocUploading ? 'A enviar...' : 'Anexar Documento' }}
+                <input type="file" accept=".pdf,image/*" hidden :disabled="orderDocUploading" @change="handleOrderDocUpload" />
+              </label>
+            </div>
+            <div v-if="orderForm.documents.length" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">
+              <div v-for="doc in orderForm.documents" :key="doc.id" style="display:flex;justify-content:space-between;align-items:center;background:#fff;padding:8px 10px;border-radius:8px;border:1px solid var(--border-color);">
+                <a :href="doc.dataUrl" :download="doc.name" target="_blank" rel="noopener" style="font-size:0.84rem;font-weight:600;color:var(--secondary);display:inline-flex;align-items:center;gap:6px;">
+                  <FileText :size="14" /> {{ doc.name }}
+                </a>
+                <button type="button" class="icon-danger" style="width:28px;height:28px;" @click="removeOrderDoc(doc.id)" title="Remover documento">
+                  <Trash2 :size="14" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="crud-actions">
+            <button type="button" class="btn btn-outline" @click="showOrderModal = false">Fechar</button>
+            <button type="submit" class="btn btn-primary" :disabled="orderSaving">
+              {{ orderSaving ? 'A guardar...' : 'Guardar e Notificar Cliente' }}
             </button>
           </div>
         </form>
