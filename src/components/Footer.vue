@@ -59,7 +59,8 @@ const subscribeNewsletter = async () => {
             required
           />
           <button type="submit" class="nl-btn" :disabled="nlLoading" id="footer-newsletter-submit">
-            {{ nlLoading ? 'A enviar...' : 'Subscrever' }}
+            <span v-if="nlLoading" class="nl-spinner"></span>
+            <span>{{ nlLoading ? 'A enviar...' : 'Subscrever' }}</span>
           </button>
         </form>
         <p v-if="nlMessage" style="color:#059669;font-size:0.85rem;font-weight:600;margin-top:8px;">{{ nlMessage }}</p>
@@ -270,6 +271,9 @@ const subscribeNewsletter = async () => {
   white-space: nowrap;
 }
 .nl-btn:hover { background: #d96b00; }
+.nl-btn:disabled { opacity: 0.7; cursor: not-allowed; display: inline-flex; align-items: center; gap: 8px; }
+.nl-spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.35); border-top-color: #fff; border-radius: 50%; animation: nl-spin 0.7s linear infinite; display: inline-block; }
+@keyframes nl-spin { to { transform: rotate(360deg); } }
 
 /* ═══════════════════════════════════════════════════════════
    DARK FOOTER BODY
