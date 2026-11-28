@@ -46,10 +46,12 @@ const carImageOptions = [
   { label: 'Sedan Vermelho', value: '/images/transparent/red_sedan.png' },
   { label: 'Mercedes GLE Prata', value: '/images/transparent/silver_gle.png' }
 ]
+const carCategoryOptions = ['SUV', 'Sedan', 'Pickup', 'Coupe', 'Cabriolet', 'Híbrido', 'Eléctrico', 'Minivan']
 const emptyCarForm = () => ({
   title: '', make: '', model: '', year: new Date().getFullYear(),
   price: '', mileage: 0, transmission: 'Automática', fuel: 'Gasolina',
   color: '', location: 'Maputo', image: '/images/transparent/hilux.png',
+  category: 'Sedan', active: true,
   condition: 'Importado Recém-chegado', steering: 'Direita (RHD)',
   engine: '', sellerName: 'FevaLink Stand', sellerPhone: '+258 84 000 0000',
   featured: false, description: ''
@@ -71,6 +73,7 @@ const openEditCarModal = (car) => {
     mileage: car.mileage || 0, transmission: car.transmission || 'Automática',
     fuel: car.fuel || 'Gasolina', color: car.color || '',
     location: car.location || 'Maputo', image: car.image || '/images/transparent/vitz.png',
+    category: car.category || 'Sedan', active: car.active !== false,
     condition: car.condition || 'Usado de Moçambique', steering: car.steering || 'Direita (RHD)',
     engine: car.engine || '', sellerName: car.sellerName || '',
     sellerPhone: car.sellerPhone || '', featured: Boolean(car.featured),
@@ -225,6 +228,20 @@ const toggleFeatured = async (car) => {
   }
 }
 
+const toggleActive = async (car) => {
+  if (readOnly.value) return
+  try {
+    const data = await apiFetch(`/admin/cars/${car.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ active: !car.active })
+    })
+    car.active = data.car.active
+    await carsStore.fetchCars()
+  } catch (err) {
+    alert(err.message)
+  }
+}
+
 const deleteCar = async (car) => {
   if (limitedMode.value) return
   if (!confirm(`Remover "${car.title}" do catálogo?`)) return
@@ -361,9 +378,11 @@ watch(() => auth.isVerified, (verified) => {
             <thead>
               <tr>
                 <th>Viatura</th>
+                <th>Categoria</th>
                 <th>Ano</th>
                 <th>Localização</th>
                 <th>Preço</th>
+                <th>Estado</th>
                 <th>Destaque</th>
                 <th>Ações</th>
               </tr>
@@ -377,9 +396,22 @@ watch(() => auth.isVerified, (verified) => {
                     <small>{{ car.make }} · {{ car.transmission }}</small>
                   </div>
                 </td>
+                <td><span class="role-badge role-user">{{ car.category || 'Sedan' }}</span></td>
                 <td>{{ car.year }}</td>
                 <td>{{ car.location }}</td>
                 <td><strong>{{ formatPrice(car.price) }}</strong></td>
+                <td>
+                  <button
+                    class="role-badge"
+                    style="border:0;cursor:pointer;"
+                    :class="car.active !== false ? 'status-active' : 'status-pending'"
+                    @click="toggleActive(car)"
+                    :disabled="readOnly"
+                    :title="car.active !== false ? 'Visível na web (clique para ocultar)' : 'Oculta na web (clique para ativar)'"
+                  >
+                    {{ car.active !== false ? 'Ativa' : 'Inativa' }}
+                  </button>
+                </td>
                 <td>
                   <button
                     class="pill-btn"
@@ -598,6 +630,11 @@ watch(() => auth.isVerified, (verified) => {
                 <option>Tete</option>
               </select>
             </label>
+            <label>Categoria *
+              <select v-model="carForm.category" required>
+                <option v-for="cat in carCategoryOptions" :key="cat" :value="cat">{{ cat }}</option>
+              </select>
+            </label>
             <label>Condição
               <select v-model="carForm.condition">
                 <option>Importado Recém-chegado</option>
@@ -615,6 +652,7 @@ watch(() => auth.isVerified, (verified) => {
             <label>Telefone Vendedor *<input v-model="carForm.sellerPhone" required /></label>
           </div>
           <label>Descrição<textarea v-model="carForm.description" rows="2"></textarea></label>
+          <label class="crud-check"><input type="checkbox" v-model="carForm.active" /> Viatura ativa (visível na web)</label>
           <label class="crud-check"><input type="checkbox" v-model="carForm.featured" /> Viatura em destaque</label>
           <div class="crud-actions">
             <button type="button" class="btn btn-outline" @click="showCarModal = false">Cancelar</button>

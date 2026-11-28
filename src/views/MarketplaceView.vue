@@ -14,6 +14,7 @@ const client = useClientStore()
 // Filter states
 const search = ref('')
 const selectedMake = ref('')
+const selectedCategory = ref('')
 const selectedLocation = ref('')
 const minPrice = ref('')
 const maxPrice = ref('')
@@ -33,10 +34,20 @@ const uniqueLocations = computed(() => {
   return [...new Set(locations)]
 })
 
+const uniqueCategories = ['SUV', 'Sedan', 'Pickup', 'Coupe', 'Cabriolet', 'Híbrido', 'Eléctrico', 'Minivan']
+
+const typeAliasMap = {
+  Hybrid: 'Híbrido',
+  Electric: 'Eléctrico',
+  Convertible: 'Cabriolet'
+}
+
 // Initialize filters from query params
 const initFilters = () => {
   search.value = route.query.search || ''
   selectedMake.value = route.query.make || ''
+  const rawCat = route.query.category || route.query.type || ''
+  selectedCategory.value = typeAliasMap[rawCat] || rawCat
   selectedLocation.value = route.query.location || ''
   maxPrice.value = route.query.maxPrice || ''
   selectedCondition.value = route.query.condition || ''
@@ -59,6 +70,7 @@ watch(() => route.query, () => {
 const resetFilters = () => {
   search.value = ''
   selectedMake.value = ''
+  selectedCategory.value = ''
   selectedLocation.value = ''
   minPrice.value = ''
   maxPrice.value = ''
@@ -71,11 +83,16 @@ const resetFilters = () => {
 
 // Filtered and sorted cars list
 const filteredCars = computed(() => {
-  let list = [...carsStore.cars]
+  let list = carsStore.cars.filter(car => car.active !== false)
 
   // Filter by favorites only
   if (onlySaved.value) {
     list = list.filter(car => carsStore.favorites.includes(car.id))
+  }
+
+  // Filter by category
+  if (selectedCategory.value) {
+    list = list.filter(car => (car.category || 'Sedan').toLowerCase() === selectedCategory.value.toLowerCase())
   }
 
   // Filter by search keyword
@@ -193,6 +210,15 @@ const filteredCars = computed(() => {
               <Search :size="16" class="field-icon" />
               <input type="text" v-model="search" placeholder="Marca, modelo..." class="form-control input-pad" id="filter-search-input" />
             </div>
+          </div>
+
+          <!-- Category -->
+          <div class="form-group">
+            <label class="form-label" for="filter-category-select">Categoria</label>
+            <select v-model="selectedCategory" class="form-control" id="filter-category-select">
+              <option value="">Todas as Categorias</option>
+              <option v-for="cat in uniqueCategories" :key="cat" :value="cat">{{ cat }}</option>
+            </select>
           </div>
 
           <!-- Brand/Make -->

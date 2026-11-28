@@ -25,6 +25,7 @@ const color = ref('')
 const location = ref('Maputo')
 const steering = ref('Direita (RHD)')
 const engine = ref('')
+const category = ref('Sedan')
 const condition = ref('Usado de Moçambique')
 const sellerName = ref('')
 const sellerPhone = ref('')
@@ -80,6 +81,8 @@ const handleSubmit = async () => {
     location: location.value,
     steering: steering.value,
     engine: engine.value,
+    category: category.value,
+    active: true,
     condition: condition.value,
     sellerName: sellerName.value,
     sellerPhone: sellerPhone.value,
@@ -198,8 +201,23 @@ const goToCar = () => {
                   <option value="Gasolina">Gasolina</option>
                   <option value="Diesel">Diesel</option>
                   <option value="Híbrido">Híbrido</option>
+                  <option value="Eléctrico">Eléctrico</option>
                 </select>
               </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="sell-category">Categoria *</label>
+              <select v-model="category" class="form-control" id="sell-category">
+                <option value="SUV">SUV</option>
+                <option value="Sedan">Sedan</option>
+                <option value="Pickup">Pickup</option>
+                <option value="Coupe">Coupe</option>
+                <option value="Cabriolet">Cabriolet</option>
+                <option value="Híbrido">Híbrido</option>
+                <option value="Eléctrico">Eléctrico</option>
+                <option value="Minivan">Minivan</option>
+              </select>
             </div>
 
             <div class="form-row">

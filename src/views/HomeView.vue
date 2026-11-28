@@ -83,30 +83,30 @@ const navigateToMake = (makeName) => {
 }
 
 const filteredExploreCars = computed(() => {
-  let list = [...carsStore.cars]
-  if (exploreTab.value === 'Sedan') {
-    list = list.filter(car => car.model.toLowerCase().includes('class') || car.model.toLowerCase().includes('vitz'))
-  } else if (exploreTab.value === 'SUV') {
-    list = list.filter(car => car.model.toLowerCase().includes('hilux') || car.model.toLowerCase().includes('ranger') || car.model.toLowerCase().includes('prado'))
-  } else if (exploreTab.value === 'Cabriolet') {
-    list = list.filter(car => car.make === 'Mercedes-Benz')
-  } else if (exploreTab.value === 'Eléctrico') {
-    list = list.filter(car => car.fuel === 'Electric' || car.fuel === 'Híbrido')
-  } else if (exploreTab.value === 'Híbrido') {
-    list = list.filter(car => car.fuel === 'Híbrido' || car.fuel === 'Gasolina')
+  let list = carsStore.cars.filter(car => car.active !== false)
+  if (exploreTab.value !== 'Todos') {
+    const tab = exploreTab.value.toLowerCase()
+    list = list.filter(car => {
+      const cat = (car.category || '').toLowerCase()
+      const fuel = (car.fuel || '').toLowerCase()
+      if (cat === tab) return true
+      if (tab === 'eléctrico' && fuel.includes('eléctric')) return true
+      if (tab === 'híbrido' && fuel.includes('híbrid')) return true
+      return false
+    })
   }
   return list.slice(0, 6)
 })
 
 const carTypes = [
-  { name: 'SUV',         label: 'SUVs / 4x4',    icon: 'M1 17h22M3 17l2-6h14l2 6M5 21v-2m14 0v2M7 11V7a5 5 0 0 1 10 0v4' },
-  { name: 'Sedan',       label: 'Sedans',          icon: 'M2 15h20M4 15l2-5h12l2 5M5 19v-2m14 0v2M7 10h10' },
-  { name: 'Hybrid',      label: 'Híbridos',        icon: 'M2 15h20M4 15l2-5h12l2 5M5 19v-2m14 0v2M9 8l3-3 3 3' },
-  { name: 'Coupe',       label: 'Coupes',          icon: 'M2 14h20M5 14l2-5h10l2 5M5 18v-2m14 0v2M8 9h8' },
-  { name: 'Electric',    label: 'Eléctricos',      icon: 'M2 15h20M4 15l2-5h12l2 5M5 19v-2m14 0v2M12 6v4M10 8h4' },
-  { name: 'Convertible', label: 'Cabriolets',      icon: 'M2 15h20M4 15l2-5h12l2 5M5 19v-2m14 0v2M7 10h10v1a3 3 0 0 1-10 0v-1z' },
-  { name: 'Pickup',      label: 'Pickups',         icon: 'M1 16h22M3 16l2-6h10v6M3 20v-2m10 0v2m4-10h5l2 6H17v-6z' },
-  { name: 'Minivan',     label: 'Minivans',        icon: 'M1 17h22M3 17l2-7h14l2 7M5 21v-2m14 0v2M7 10h10' },
+  { name: 'SUV',       label: 'SUVs / 4x4',  icon: 'M1 17h22M3 17l2-6h14l2 6M5 21v-2m14 0v2M7 11V7a5 5 0 0 1 10 0v4' },
+  { name: 'Sedan',     label: 'Sedans',      icon: 'M2 15h20M4 15l2-5h12l2 5M5 19v-2m14 0v2M7 10h10' },
+  { name: 'Híbrido',   label: 'Híbridos',    icon: 'M2 15h20M4 15l2-5h12l2 5M5 19v-2m14 0v2M9 8l3-3 3 3' },
+  { name: 'Coupe',     label: 'Coupes',      icon: 'M2 14h20M5 14l2-5h10l2 5M5 18v-2m14 0v2M8 9h8' },
+  { name: 'Eléctrico', label: 'Eléctricos',  icon: 'M2 15h20M4 15l2-5h12l2 5M5 19v-2m14 0v2M12 6v4M10 8h4' },
+  { name: 'Cabriolet', label: 'Cabriolets',  icon: 'M2 15h20M4 15l2-5h12l2 5M5 19v-2m14 0v2M7 10h10v1a3 3 0 0 1-10 0v-1z' },
+  { name: 'Pickup',    label: 'Pickups',     icon: 'M1 16h22M3 16l2-6h10v6M3 20v-2m10 0v2m4-10h5l2 6H17v-6z' },
+  { name: 'Minivan',   label: 'Minivans',    icon: 'M1 17h22M3 17l2-7h14l2 7M5 21v-2m14 0v2M7 10h10' },
 ]
 
 const popularMakes = [
@@ -247,7 +247,7 @@ const popularMakes = [
               v-for="type in carTypes"
               :key="type.name"
               class="type-card"
-              @click="router.push(`/cars?type=${type.name}`)"
+              @click="router.push(`/cars?category=${type.name}`)"
             >
               <div class="type-icon-box">
                 <svg viewBox="0 0 24 24" width="52" height="52" stroke="currentColor" stroke-width="1.4" fill="none" class="type-svg">
