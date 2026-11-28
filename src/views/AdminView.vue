@@ -7,6 +7,7 @@ import { useCarsStore } from '../stores/cars'
 import { useClientStore } from '../stores/client'
 import VerificationBanner from '../components/VerificationBanner.vue'
 import { compressImageFiles } from '../utils/imageUpload'
+import { ALL_CAR_MAKES, getModelsForMake } from '../data/carCatalog'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
   RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload
@@ -59,6 +60,7 @@ const emptyCarForm = () => ({
   featured: false, description: ''
 })
 const carForm = ref(emptyCarForm())
+const availableModels = computed(() => getModelsForMake(carForm.value.make))
 
 const openNewCarModal = () => {
   editingCarId.value = null
@@ -627,8 +629,14 @@ watch(() => auth.isVerified, (verified) => {
         <form @submit.prevent="saveCar" class="crud-form">
           <div class="crud-grid">
             <label>Título *<input v-model="carForm.title" required placeholder="Ex: Toyota Hilux 2.8" /></label>
-            <label>Marca *<input v-model="carForm.make" required placeholder="Ex: Toyota" /></label>
-            <label>Modelo *<input v-model="carForm.model" required placeholder="Ex: Hilux" /></label>
+            <label>Marca *<input v-model="carForm.make" list="admin-makes-list" required placeholder="Selecione ou escreva a marca" /></label>
+            <label>Modelo *<input v-model="carForm.model" list="admin-models-list" required placeholder="Selecione ou escreva o modelo" /></label>
+            <datalist id="admin-makes-list">
+              <option v-for="m in ALL_CAR_MAKES" :key="m" :value="m" />
+            </datalist>
+            <datalist id="admin-models-list">
+              <option v-for="mod in availableModels" :key="mod" :value="mod" />
+            </datalist>
             <label>Ano *<input v-model.number="carForm.year" type="number" required /></label>
             <label>Preço (MZN) *<input v-model.number="carForm.price" type="number" required /></label>
             <label>Quilometragem<input v-model.number="carForm.mileage" type="number" /></label>

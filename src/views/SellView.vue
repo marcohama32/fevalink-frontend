@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
 import CarCard from '../components/CarCard.vue'
 import { compressImageFiles } from '../utils/imageUpload'
+import { ALL_CAR_MAKES, getModelsForMake } from '../data/carCatalog'
 import { Save, PlusCircle, User, Car, FileText, Image, CheckCircle, Upload } from '@lucide/vue'
 
 const router = useRouter()
@@ -34,6 +35,7 @@ const sellerWhatsapp = ref('')
 const description = ref('')
 const selectedPresetImage = ref('/images/transparent/vitz.png')
 const uploadedImages = ref([])
+const availableModels = computed(() => getModelsForMake(make.value))
 
 const handleSellImagesUpload = async (e) => {
   const files = e.target.files
@@ -173,11 +175,17 @@ const goToCar = () => {
             <div class="form-row">
               <div class="form-group">
                 <label class="form-label" for="sell-make">Marca *</label>
-                <input type="text" v-model="make" placeholder="Ex: Toyota" class="form-control" required id="sell-make" />
+                <input type="text" v-model="make" list="sell-makes-list" placeholder="Selecione ou escreva (Ex: Toyota)" class="form-control" required id="sell-make" />
+                <datalist id="sell-makes-list">
+                  <option v-for="m in ALL_CAR_MAKES" :key="m" :value="m" />
+                </datalist>
               </div>
               <div class="form-group">
                 <label class="form-label" for="sell-model">Modelo *</label>
-                <input type="text" v-model="model" placeholder="Ex: Hilux" class="form-control" required id="sell-model" />
+                <input type="text" v-model="model" list="sell-models-list" placeholder="Selecione ou escreva (Ex: Hilux)" class="form-control" required id="sell-model" />
+                <datalist id="sell-models-list">
+                  <option v-for="mod in availableModels" :key="mod" :value="mod" />
+                </datalist>
               </div>
             </div>
 

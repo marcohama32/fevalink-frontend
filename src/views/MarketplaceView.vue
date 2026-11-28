@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
 import { useClientStore } from '../stores/client'
+import { ALL_CAR_MAKES } from '../data/carCatalog'
 import CarCard from '../components/CarCard.vue'
 import { Search, MapPin, SlidersHorizontal, ArrowUpDown, RefreshCw, Heart } from '@lucide/vue'
 
@@ -26,7 +27,7 @@ const onlySaved = ref(false)
 // Unique makes and locations for dropdowns
 const uniqueMakes = computed(() => {
   const makes = carsStore.cars.map(car => car.make)
-  return [...new Set(makes)]
+  return [...new Set([...ALL_CAR_MAKES, ...makes])].sort((a, b) => a.localeCompare(b))
 })
 
 const uniqueLocations = computed(() => {

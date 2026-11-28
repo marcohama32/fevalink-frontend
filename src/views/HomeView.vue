@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
+import { ALL_CAR_MAKES } from '../data/carCatalog'
 import CarCard from '../components/CarCard.vue'
 import { 
   Search, MapPin, ShieldCheck, Zap, Award, ChevronLeft, ChevronRight, 
@@ -66,7 +67,7 @@ const scrollTypes = (dir) => {
 
 const uniqueMakes = computed(() => {
   const makes = carsStore.cars.map(car => car.make)
-  return [...new Set(makes)]
+  return [...new Set([...ALL_CAR_MAKES, ...makes])].sort((a, b) => a.localeCompare(b))
 })
 
 const handleSearch = () => {
