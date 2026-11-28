@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useClientStore } from '../stores/client'
 import { getCarPath } from '../utils/carUrl'
+import { formatPrice } from '../utils/currency'
 import { ShoppingCart, Package, TrendingUp, Heart, Trash2, CheckCircle2, Mail, MapPin, FileText, ExternalLink } from '@lucide/vue'
 
 const auth = useAuthStore()
@@ -29,11 +30,6 @@ const handleToggleNewsletter = async () => {
     nlToggling.value = false
   }
 }
-
-const formatPrice = (v) =>
-  new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
-    .format(Number(v || 0))
-    .replace('MTN', 'MT')
 
 const formatDate = (iso) =>
   iso ? new Date(iso).toLocaleDateString('pt-MZ', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'

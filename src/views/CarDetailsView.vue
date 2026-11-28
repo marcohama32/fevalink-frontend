@@ -8,6 +8,7 @@ import { useUIStore } from '../stores/ui'
 import { apiFetch } from '../services/api'
 import { DEFAULT_CAR_FEATURES } from '../data/carCatalog'
 import { extractCarId, getCarPath } from '../utils/carUrl'
+import { formatPrice as formatCurrency } from '../utils/currency'
 import CarCard from '../components/CarCard.vue'
 import {
   Heart, BarChart3, Phone, MessageCircle,
@@ -109,9 +110,7 @@ const addToCart = async () => {
   }
 }
 
-const formatPrice = (v) =>
-  v ? new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
-        .format(v).replace('MTN', 'MT') : ''
+const formatPrice = (v) => (v !== null && v !== undefined && v !== '' ? formatCurrency(v) : '')
 
 const formatMileage = (v) => v ? new Intl.NumberFormat('pt-MZ').format(v) + ' km' : ''
 

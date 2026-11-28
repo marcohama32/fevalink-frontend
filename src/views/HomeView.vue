@@ -171,11 +171,11 @@ const popularMakes = [
           <div class="console-field">
             <select v-model="maxPrice" class="console-select" id="console-price-select">
               <option value="">Preço Máximo</option>
-              <option value="500000">Até 500,000 MT</option>
-              <option value="1000000">Até 1,000,000 MT</option>
-              <option value="2000000">Até 2,000,000 MT</option>
-              <option value="3000000">Até 3,000,000 MT</option>
-              <option value="5000000">Até 5,000,000 MT</option>
+              <option value="500000">Até 500 000 MT</option>
+              <option value="1000000">Até 1 000 000 MT</option>
+              <option value="2000000">Até 2 000 000 MT</option>
+              <option value="3000000">Até 3 000 000 MT</option>
+              <option value="5000000">Até 5 000 000 MT</option>
             </select>
             <span class="field-arrow">&#8964;</span>
           </div>

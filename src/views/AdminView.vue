@@ -13,6 +13,7 @@ import { useTableState } from '../composables/useTableState'
 import { compressImageFiles } from '../utils/imageUpload'
 import { ALL_CAR_MAKES, DEFAULT_CAR_FEATURES, getModelsForMake } from '../data/carCatalog'
 import { getCarPath } from '../utils/carUrl'
+import { formatPrice, formatNumberInput, parseNumberInput } from '../utils/currency'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
   RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload, AlertTriangle, FileText, MapPin
@@ -475,11 +476,6 @@ const deleteBlogPost = (post) => {
     }
   })
 }
-
-const formatPrice = (v) =>
-  new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
-    .format(Number(v || 0))
-    .replace('MTN', 'MT')
 
 const formatDate = (iso) =>
   iso ? new Date(iso).toLocaleDateString('pt-MZ', { day: '2-digit', month: 'short', year: 'numeric' }) : '-'
@@ -1378,7 +1374,16 @@ watch(() => auth.isVerified, (verified) => {
               <option v-for="mod in availableModels" :key="mod" :value="mod" />
             </datalist>
             <label>Ano *<input v-model.number="carForm.year" type="number" required /></label>
-            <label>Preço (MZN) *<input v-model.number="carForm.price" type="number" required /></label>
+            <label>Preço (MT) *
+              <input
+                type="text"
+                inputmode="numeric"
+                :value="formatNumberInput(carForm.price)"
+                @input="carForm.price = parseNumberInput($event.target.value)"
+                placeholder="Ex: 1 500 000"
+                required
+              />
+            </label>
             <label>Quilometragem<input v-model.number="carForm.mileage" type="number" /></label>
             <label>Transmissão
               <select v-model="carForm.transmission">

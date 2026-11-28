@@ -19,9 +19,7 @@ const auth = useAuthStore()
 const client = useClientStore()
 const router = useRouter()
 
-const formatPrice = (value) => {
-  return new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 }).format(value).replace('MTN', 'MT')
-}
+import { formatPrice } from '../utils/currency'
 
 const formatMileage = (value) => {
   return new Intl.NumberFormat('pt-MZ').format(value) + ' km'

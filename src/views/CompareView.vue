@@ -5,6 +5,7 @@ import { useCarsStore } from '../stores/cars'
 import { apiFetch } from '../services/api'
 import { ALL_CAR_MAKES } from '../data/carCatalog'
 import { getCarPath } from '../utils/carUrl'
+import { formatPrice } from '../utils/currency'
 import {
   Trash2, MessageCircle, Phone, ArrowLeftRight, Plus,
   Search, X, Check, Award, Eye, Sparkles
@@ -65,11 +66,6 @@ const loadMorePicker = () => {
 onMounted(() => {
   carsStore.fetchCars()
 })
-
-const formatPrice = (value) =>
-  new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
-    .format(Number(value || 0))
-    .replace('MTN', 'MT')
 
 const formatMileage = (value) =>
   new Intl.NumberFormat('pt-MZ').format(Number(value || 0)) + ' km'

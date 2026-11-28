@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
 import { useClientStore } from '../stores/client'
 import { ALL_CAR_MAKES } from '../data/carCatalog'
+import { formatNumberInput, parseNumberInput } from '../utils/currency'
 import CarCard from '../components/CarCard.vue'
 import { Search, MapPin, SlidersHorizontal, ArrowUpDown, RefreshCw, Heart } from '@lucide/vue'
 
@@ -248,9 +249,25 @@ const filteredCars = computed(() => {
           <div class="form-group">
             <label class="form-label">Preço (MT)</label>
             <div class="price-inputs">
-              <input type="number" v-model="minPrice" placeholder="Mínimo" class="form-control" id="filter-min-price-input" />
+              <input
+                type="text"
+                inputmode="numeric"
+                :value="formatNumberInput(minPrice)"
+                @input="minPrice = parseNumberInput($event.target.value)"
+                placeholder="Mínimo"
+                class="form-control"
+                id="filter-min-price-input"
+              />
               <span class="range-dash">-</span>
-              <input type="number" v-model="maxPrice" placeholder="Máximo" class="form-control" id="filter-max-price-input" />
+              <input
+                type="text"
+                inputmode="numeric"
+                :value="formatNumberInput(maxPrice)"
+                @input="maxPrice = parseNumberInput($event.target.value)"
+                placeholder="Máximo"
+                class="form-control"
+                id="filter-max-price-input"
+              />
             </div>
           </div>
 
