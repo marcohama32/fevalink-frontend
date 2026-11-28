@@ -535,6 +535,7 @@ watch(() => auth.isVerified, (verified) => {
               <tr>
                 <th>#</th>
                 <th>Cliente</th>
+                <th>Viaturas</th>
                 <th>Pagamento</th>
                 <th>Total</th>
                 <th>Data</th>
@@ -547,6 +548,12 @@ watch(() => auth.isVerified, (verified) => {
                 <td>
                   <strong>{{ order.customerName }}</strong>
                   <small>{{ order.customerEmail }}</small>
+                </td>
+                <td>
+                  <div v-for="(it, idx) in (order.items || [])" :key="idx" style="font-size:0.84rem;">
+                    <strong>{{ it.title }}</strong>
+                  </div>
+                  <small v-if="!order.items || order.items.length === 0">—</small>
                 </td>
                 <td>{{ order.paymentMethod }}</td>
                 <td><strong>{{ formatPrice(order.totalAmount) }}</strong></td>

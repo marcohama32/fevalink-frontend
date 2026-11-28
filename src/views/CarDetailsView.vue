@@ -22,6 +22,37 @@ const ui = useUIStore()
 const carId = computed(() => route.params.id)
 const car   = computed(() => carsStore.cars.find(c => c.id === carId.value))
 const cartFeedback = ref(false)
+const showBuyModal = ref(false)
+const buyPaymentMethod = ref('Reserva / Transferência')
+const buyNotes = ref('')
+const buyLoading = ref(false)
+const buyError = ref('')
+const buyOrderId = ref(null)
+
+const openBuyModal = () => {
+  if (!auth.isAuthenticated) {
+    ui.openLogin()
+    return
+  }
+  buyError.value = ''
+  buyOrderId.value = null
+  showBuyModal.value = true
+}
+
+const confirmDirectPurchase = async () => {
+  if (!car.value) return
+  buyError.value = ''
+  buyLoading.value = true
+  try {
+    const orderId = await client.checkout(buyPaymentMethod.value, buyNotes.value, car.value.id)
+    buyOrderId.value = orderId
+    buyNotes.value = ''
+  } catch (err) {
+    buyError.value = err.message || 'Não foi possível concluir o pedido.'
+  } finally {
+    buyLoading.value = false
+  }
+}
 
 const recordView = () => {
   if (carId.value) client.trackActivity({ carId: carId.value })
@@ -215,9 +246,12 @@ const specColumns = computed(() => car.value ? [
 
           <!-- CTA Buttons -->
           <div class="cta-buttons">
-            <button @click="addToCart" class="btn btn-primary btn-cta" id="details-cart-btn">
+            <button @click="openBuyModal" class="btn btn-primary btn-cta" id="details-buy-btn">
+              Comprar / Reservar
+            </button>
+            <button @click="addToCart" class="btn btn-outline btn-cta" id="details-cart-btn">
               <ShoppingCart :size="17" />
-              {{ cartFeedback ? 'Adicionado!' : (isInCart ? 'No Carrinho' : 'Adicionar ao Carrinho') }}
+              {{ cartFeedback ? 'Adicionado!' : (isInCart ? 'No Carrinho' : 'Carrinho') }}
             </button>
             <a :href="whatsappUrl" target="_blank" rel="noopener" class="btn btn-outline btn-cta" id="details-whatsapp-btn">
               <MessageCircle :size="17" />
@@ -314,6 +348,52 @@ const specColumns = computed(() => car.value ? [
       </section>
     </div>
   </template>
+
+  <!-- Quick Purchase Modal -->
+  <div v-if="showBuyModal && car" class="buy-backdrop" @click.self="showBuyModal = false">
+    <div class="buy-modal">
+      <div class="buy-head">
+        <h3>Comprar / Reservar Viatura</h3>
+        <button type="button" class="buy-close" @click="showBuyModal = false">×</button>
+      </div>
+
+      <div v-if="buyOrderId" class="buy-success">
+        <h4>Pedido #{{ buyOrderId }} registado!</h4>
+        <p>Enviámos a confirmação para o seu email. Pode acompanhar o estado na sua área de cliente.</p>
+        <div class="buy-actions">
+          <button type="button" class="btn btn-outline" @click="showBuyModal = false">Fechar</button>
+          <RouterLink to="/minha-conta" class="btn btn-primary">Ver Minhas Compras</RouterLink>
+        </div>
+      </div>
+
+      <form v-else @submit.prevent="confirmDirectPurchase" class="buy-form">
+        <div class="buy-car-row">
+          <img :src="car.image" :alt="car.title" />
+          <div>
+            <strong>{{ car.title }}</strong>
+            <span>{{ formatPrice(car.price) }}</span>
+          </div>
+        </div>
+        <p v-if="buyError" class="buy-error">{{ buyError }}</p>
+        <label>Método de Pagamento
+          <select v-model="buyPaymentMethod">
+            <option>Reserva / Transferência</option>
+            <option>Financiamento Bancário</option>
+            <option>Pagamento Presencial</option>
+          </select>
+        </label>
+        <label>Observações (opcional)
+          <textarea v-model="buyNotes" rows="2" placeholder="Ex: Pretendo agendar entrega/test-drive..."></textarea>
+        </label>
+        <div class="buy-actions">
+          <button type="button" class="btn btn-outline" @click="showBuyModal = false">Cancelar</button>
+          <button type="submit" class="btn btn-primary" :disabled="buyLoading">
+            {{ buyLoading ? 'A processar...' : 'Confirmar Compra / Reserva' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
   </div>
 </template>
 
@@ -327,6 +407,20 @@ const specColumns = computed(() => car.value ? [
   align-items: center;
   gap: 20px;
 }
+.buy-backdrop { position: fixed; inset: 0; background: rgba(7, 19, 41, 0.55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 999; }
+.buy-modal { background: #fff; border-radius: 16px; width: 100%; max-width: 460px; padding: 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.22); }
+.buy-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.buy-close { background: #f1f5f9; border: 0; width: 32px; height: 32px; border-radius: 8px; font-size: 18px; cursor: pointer; }
+.buy-car-row { display: flex; align-items: center; gap: 12px; background: #f8fafc; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; }
+.buy-car-row img { width: 72px; height: 48px; object-fit: contain; }
+.buy-car-row strong { display: block; color: var(--text-dark); font-size: 0.94rem; }
+.buy-car-row span { color: var(--primary); font-weight: 700; font-size: 0.9rem; }
+.buy-form { display: flex; flex-direction: column; gap: 12px; }
+.buy-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.84rem; font-weight: 600; color: var(--text-secondary); }
+.buy-form select, .buy-form textarea { padding: 9px 12px; border: 1px solid var(--border-color); border-radius: 8px; font: inherit; color: var(--text-dark); }
+.buy-error { background: #fee2e2; color: #b91c1c; padding: 8px 12px; border-radius: 8px; font-size: 0.84rem; font-weight: 600; }
+.buy-success { text-align: center; display: flex; flex-direction: column; gap: 10px; }
+.buy-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
 
 /* ─── Hero Banner ───────────────────────────────────────────── */
 .details-hero-banner {

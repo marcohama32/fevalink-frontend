@@ -170,8 +170,18 @@ onMounted(() => {
               </div>
             </div>
             <div class="order-foot">
-              <span>Total</span>
-              <strong>{{ formatPrice(order.totalAmount) }}</strong>
+              <div>
+                <span>Total: </span>
+                <strong>{{ formatPrice(order.totalAmount) }}</strong>
+              </div>
+              <button
+                v-if="order.status === 'pending' && auth.isVerified"
+                class="btn-cancel-nl"
+                style="padding: 6px 12px; font-size: 0.8rem;"
+                @click="client.cancelOrder(order.id)"
+              >
+                Cancelar Pedido
+              </button>
             </div>
           </div>
         </div>

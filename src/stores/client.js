@@ -47,6 +47,12 @@ export const useClientStore = defineStore('client', () => {
     return data
   }
 
+  const cancelOrder = async (orderId) => {
+    const data = await apiFetch(`/client/orders/${orderId}/cancel`, { method: 'PATCH' })
+    orders.value = data.orders || []
+    return orders.value
+  }
+
   const addToCart = async (carId) => {
     const data = await apiFetch('/client/cart', {
       method: 'POST',
@@ -103,6 +109,7 @@ export const useClientStore = defineStore('client', () => {
     clear,
     loadDashboard,
     toggleNewsletter,
+    cancelOrder,
     addToCart,
     removeFromCart,
     checkout,
