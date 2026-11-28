@@ -36,6 +36,15 @@ export const useAuthStore = defineStore('auth', () => {
     return data.user
   }
 
+  const loginWithFacebook = async (accessToken) => {
+    const data = await apiFetch('/auth/facebook', {
+      method: 'POST',
+      body: JSON.stringify({ accessToken })
+    })
+    setSession(data.token, data.user)
+    return data.user
+  }
+
   const register = async (name, email, password) => {
     const data = await apiFetch('/auth/register', {
       method: 'POST',
@@ -101,6 +110,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     isVerified,
     login,
+    loginWithFacebook,
     register,
     verifyOtp,
     resendOtp,
