@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
 import { apiFetch } from '../services/api'
 import { ALL_CAR_MAKES } from '../data/carCatalog'
+import { getCarPath } from '../utils/carUrl'
 import {
   Trash2, MessageCircle, Phone, ArrowLeftRight, Plus,
   Search, X, Check, Award, Eye, Sparkles
@@ -234,7 +235,7 @@ const allFeaturesUnion = computed(() => {
                     >
                       <X :size="15" />
                     </button>
-                    <RouterLink :to="`/car/${car.id}`" class="cmp-car-link">
+                    <RouterLink :to="getCarPath(car)" class="cmp-car-link">
                       <img :src="car.image" :alt="car.title" />
                       <h3>{{ car.title }}</h3>
                     </RouterLink>
@@ -293,7 +294,7 @@ const allFeaturesUnion = computed(() => {
                 <td class="cmp-label">Ações</td>
                 <td v-for="car in carsStore.compareList" :key="'act-' + car.id" class="cmp-val">
                   <div class="cmp-btn-stack">
-                    <RouterLink :to="`/car/${car.id}`" class="btn btn-primary btn-xs">
+                    <RouterLink :to="getCarPath(car)" class="btn btn-primary btn-xs">
                       <Eye :size="14" /> Ver Detalhes
                     </RouterLink>
                     <a :href="getWhatsappUrl(car)" target="_blank" rel="noopener" class="btn btn-wa btn-xs" :id="'compare-whatsapp-btn-' + car.id">

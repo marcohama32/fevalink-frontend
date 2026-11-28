@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { apiFetch } from '../services/api'
 import { useAuthStore } from '../stores/auth'
 import { useCarsStore } from '../stores/cars'
@@ -8,6 +8,7 @@ import { useClientStore } from '../stores/client'
 import VerificationBanner from '../components/VerificationBanner.vue'
 import { compressImageFiles } from '../utils/imageUpload'
 import { ALL_CAR_MAKES, DEFAULT_CAR_FEATURES, getModelsForMake } from '../data/carCatalog'
+import { getCarPath } from '../utils/carUrl'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
   RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload, AlertTriangle, FileText, MapPin
@@ -17,13 +18,24 @@ const auth = useAuthStore()
 const carsStore = useCarsStore()
 const client = useClientStore()
 const router = useRouter()
+const route = useRoute()
 const logout = () => { auth.logout(); client.clear(); router.push('/login') }
 
 const loading = ref(true)
 const error = ref('')
 const limitedMode = ref(false)
 const readOnly = computed(() => limitedMode.value || !auth.isVerified)
-const activeTab = ref('cars') // 'cars' | 'orders' | 'users' | 'top'
+const activeTab = computed(() => route.meta?.adminTab || 'cars')
+const adminTabRoutes = {
+  cars: '/admin/viaturas',
+  orders: '/admin/compras',
+  users: '/admin/utilizadores',
+  top: '/admin/pesquisas',
+  messages: '/admin/mensagens'
+}
+const setTab = (tab) => {
+  router.push(adminTabRoutes[tab] || '/admin/viaturas')
+}
 
 const stats = ref({ totalCars: 0, totalClients: 0, totalOrders: 0, totalRevenue: 0 })
 const cars = ref([])
@@ -520,14 +532,14 @@ watch(() => auth.isVerified, (verified) => {
           <span class="admin-brand-label">Administração</span>
         </div>
         <nav class="admin-nav" aria-label="Navegação administrativa">
-          <button :class="{ active: activeTab === 'cars' }" @click="activeTab = 'cars'"><Car :size="17" /> Viaturas</button>
-          <button :class="{ active: activeTab === 'orders' }" @click="activeTab = 'orders'">
+          <button :class="{ active: activeTab === 'cars' }" @click="setTab('cars')"><Car :size="17" /> Viaturas</button>
+          <button :class="{ active: activeTab === 'orders' }" @click="setTab('orders')">
             <ShoppingBag :size="17" /> Compras
             <span v-if="pendingOrdersCount > 0" class="nav-badge">{{ pendingOrdersCount }}</span>
           </button>
-          <button :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'"><Users :size="17" /> Utilizadores</button>
-          <button :class="{ active: activeTab === 'top' }" @click="activeTab = 'top'"><TrendingUp :size="17" /> Pesquisas</button>
-          <button :class="{ active: activeTab === 'messages' }" @click="activeTab = 'messages'"><Mail :size="17" /> Mensagens</button>
+          <button :class="{ active: activeTab === 'users' }" @click="setTab('users')"><Users :size="17" /> Utilizadores</button>
+          <button :class="{ active: activeTab === 'top' }" @click="setTab('top')"><TrendingUp :size="17" /> Pesquisas</button>
+          <button :class="{ active: activeTab === 'messages' }" @click="setTab('messages')"><Mail :size="17" /> Mensagens</button>
         </nav>
         <button class="admin-logout" @click="logout"><LogOut :size="17" /> Sair</button>
       </div>
@@ -564,7 +576,7 @@ watch(() => auth.isVerified, (verified) => {
           <strong>Tem {{ pendingOrdersCount }} {{ pendingOrdersCount === 1 ? 'nova compra pendente' : 'novas compras pendentes' }}!</strong>
           <p>Veja os detalhes do cliente e das viaturas para confirmar o pedido.</p>
         </div>
-        <button class="btn btn-primary btn-sm" @click="activeTab = 'orders'">Ver Compras</button>
+        <button class="btn btn-primary btn-sm" @click="setTab('orders')">Ver Compras</button>
       </div>
 
       <!-- KPI Cards -->
@@ -797,7 +809,7 @@ watch(() => auth.isVerified, (verified) => {
         <p v-if="limitedMode" class="empty-msg">Pesquisas indisponíveis sem ligação ao servidor.</p>
         <p v-else-if="topSearched.length === 0" class="empty-msg">Ainda sem histórico de pesquisas/visualizações.</p>
         <div v-else class="top-grid">
-          <RouterLink v-for="item in topSearched" :key="item.id" :to="`/car/${item.id}`" class="top-item">
+          <RouterLink v-for="item in topSearched" :key="item.id" :to="getCarPath(item)" class="top-item">
             <img :src="item.image" :alt="item.title" />
             <div>
               <strong>{{ item.title }}</strong>

@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
 import { useAuthStore } from '../stores/auth'
 import { useClientStore } from '../stores/client'
+import { getCarPath } from '../utils/carUrl'
 import { Heart, Calendar, Gauge, MapPin, BarChart3 } from '@lucide/vue'
 
 const props = defineProps({
@@ -50,7 +51,7 @@ const toggleComp = (e) => {
 }
 
 const navigateToDetails = () => {
-  router.push(`/car/${props.car.id}`)
+  router.push(getCarPath(props.car))
 }
 </script>
 

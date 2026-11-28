@@ -5,11 +5,13 @@ import { useCarsStore } from '../stores/cars'
 import { useAuthStore } from '../stores/auth'
 import { useClientStore } from '../stores/client'
 import { useUIStore } from '../stores/ui'
+import { apiFetch } from '../services/api'
 import { DEFAULT_CAR_FEATURES } from '../data/carCatalog'
+import { extractCarId, getCarPath } from '../utils/carUrl'
 import CarCard from '../components/CarCard.vue'
 import {
   Heart, BarChart3, Phone, MessageCircle,
-  ArrowLeft, ShieldCheck, MapPin, Star, ShoppingCart
+  ArrowLeft, ShieldCheck, MapPin, ShoppingCart, ChevronLeft, ChevronRight, CalendarDays, Gauge, Fuel
 } from '@lucide/vue'
 
 const route  = useRoute()
@@ -19,8 +21,29 @@ const auth = useAuthStore()
 const client = useClientStore()
 const ui = useUIStore()
 
-const carId = computed(() => route.params.id)
-const car   = computed(() => carsStore.cars.find(c => c.id === carId.value))
+const carId = computed(() => extractCarId(route.params.slug || route.params.id))
+const fetchedCar = ref(null)
+const detailLoading = ref(false)
+const car = computed(() => carsStore.cars.find(c => String(c.id) === String(carId.value)) || fetchedCar.value)
+watch(car, (loaded) => {
+  if (loaded) {
+    const target = getCarPath(loaded)
+    if (route.path !== target) router.replace(target)
+  }
+}, { immediate: true })
+watch(carId, async (id) => {
+  fetchedCar.value = null
+  if (carsStore.cars.some(c => String(c.id) === String(id))) return
+  detailLoading.value = true
+  try {
+    const data = await apiFetch(`/cars/${encodeURIComponent(id)}`)
+    if (String(id) === String(carId.value)) fetchedCar.value = data.car || null
+  } catch {
+    // The not-found state below also covers a temporarily unavailable API.
+  } finally {
+    detailLoading.value = false
+  }
+}, { immediate: true })
 const cartFeedback = ref(false)
 const showBuyModal = ref(false)
 const buyPaymentMethod = ref('Reserva / Transferência')
@@ -113,6 +136,8 @@ const thumbs = computed(() => {
 })
 
 const activeThumb = ref(0)
+watch(carId, () => { activeThumb.value = 0 })
+const changeImage = (step) => { activeThumb.value = (activeThumb.value + step + thumbs.value.length) % thumbs.value.length }
 const activeTab   = ref('features') // 'features' | 'specs'
 
 const topFeatures = computed(() => {
@@ -161,8 +186,8 @@ const specColumns = computed(() => car.value ? [
       ['Volante',      car.value.steering || 'N/D'],
       ['Condição',     car.value.condition || 'N/D'],
       ['Localização',  car.value.location + ', Moçambique'],
-      ['Garantia',     s.value.warranty || '6 meses (peças mecânicas)'],
-      ['Documentação', s.value.documentation || 'Completa & Verificada'],
+      ['Garantia',     s.value.warranty || 'A confirmar com o vendedor'],
+      ['Documentação', s.value.documentation || 'A confirmar com o vendedor'],
     ]
   }
 ] : [])
@@ -171,7 +196,10 @@ const specColumns = computed(() => car.value ? [
 <template>
   <div class="car-details-root">
   <!-- ─── NOT FOUND ─────────────────────────────────────────── -->
-  <div v-if="!car" class="not-found-page">
+  <div v-if="detailLoading && !car" class="not-found-page">
+    <h2>A carregar viatura...</h2>
+  </div>
+  <div v-else-if="!car" class="not-found-page">
     <h2>Viatura não encontrada</h2>
     <p>O veículo que procura não existe ou já foi vendido.</p>
     <RouterLink to="/cars" class="btn btn-primary" id="not-found-back-catalog-btn">
@@ -180,20 +208,16 @@ const specColumns = computed(() => car.value ? [
   </div>
 
   <template v-else>
-    <!-- ─── HERO BANNER ──────────────────────────────────────── -->
+    <!-- ─── PAGE HEADER ──────────────────────────────────────── -->
     <div class="details-hero-banner">
-      <div class="hero-overlay"></div>
       <div class="hero-content container">
         <div class="hero-left">
-          <span class="hero-eyebrow">Detalhe da Viatura</span>
+          <span class="hero-eyebrow">VIATURA À VENDA · {{ car.location }}</span>
           <h1 class="hero-title">{{ car.title }}</h1>
+          <p class="hero-subtitle"><MapPin :size="15" /> {{ car.location }}, Moçambique <span>·</span> Ref. #{{ car.id }}</p>
         </div>
         <nav class="hero-breadcrumb">
-          <RouterLink to="/" class="bc-link">Início</RouterLink>
-          <span class="bc-sep">»</span>
-          <RouterLink to="/cars" class="bc-link">Viaturas</RouterLink>
-          <span class="bc-sep">»</span>
-          <span class="bc-current">{{ car.make }} {{ car.model }}</span>
+          <RouterLink to="/cars" class="bc-link"><ArrowLeft :size="16" /> Voltar ao catálogo</RouterLink>
         </nav>
       </div>
     </div>
@@ -213,6 +237,9 @@ const specColumns = computed(() => car.value ? [
               class="main-img"
             />
             <span class="condition-badge">{{ car.condition }}</span>
+            <span class="image-counter">{{ activeThumb + 1 }} / {{ thumbs.length }}</span>
+            <button v-if="thumbs.length > 1" class="gallery-arrow gallery-prev" @click="changeImage(-1)" aria-label="Fotografia anterior"><ChevronLeft :size="20" /></button>
+            <button v-if="thumbs.length > 1" class="gallery-arrow gallery-next" @click="changeImage(1)" aria-label="Fotografia seguinte"><ChevronRight :size="20" /></button>
           </div>
           <div class="thumb-strip">
             <button
@@ -221,6 +248,7 @@ const specColumns = computed(() => car.value ? [
               class="thumb-btn"
               :class="{ active: activeThumb === i }"
               @click="activeThumb = i"
+              :aria-label="'Mostrar fotografia ' + (i + 1)"
             >
               <img :src="t" :alt="'Vista ' + (i+1)" class="thumb-img" />
             </button>
@@ -229,37 +257,25 @@ const specColumns = computed(() => car.value ? [
 
         <!-- RIGHT: title / rating / price / actions -->
         <div class="info-col">
-          <h2 class="car-title">{{ car.title }}</h2>
-          <p class="car-desc">{{ car.description }}</p>
-
-          <!-- Stars -->
-          <div class="rating-row">
-            <span v-for="n in 5" :key="n" class="star" :class="{ filled: n <= 4 }">★</span>
-            <span class="review-count">4.8 · 2.400 avaliações</span>
-          </div>
-
           <!-- Price -->
           <div class="price-block">
+            <span class="price-kicker">PREÇO ANUNCIADO</span>
             <span class="price-main">{{ formatPrice(car.price) }}</span>
-            <span class="price-note">* Preço de parque certificado em Moçambique</span>
+            <span class="price-note">Confirme disponibilidade e condições com o vendedor.</span>
           </div>
 
           <!-- Key Highlights -->
           <div class="highlights-grid">
-            <div class="hl-item"><span>Ano</span><strong>{{ car.year }}</strong></div>
-            <div class="hl-item"><span>Quilometragem</span><strong>{{ formatMileage(car.mileage) || '0 km' }}</strong></div>
-            <div class="hl-item"><span>Transmissão</span><strong>{{ car.transmission }}</strong></div>
-            <div class="hl-item"><span>Combustível</span><strong>{{ car.fuel }}</strong></div>
-            <div class="hl-item"><span>Categoria</span><strong>{{ car.category || 'Sedan' }}</strong></div>
-            <div class="hl-item"><span>Localização</span><strong>{{ car.location }}</strong></div>
+            <div class="hl-item"><CalendarDays :size="19" /><span>Ano</span><strong>{{ car.year || '—' }}</strong></div>
+            <div class="hl-item"><Gauge :size="19" /><span>Quilometragem</span><strong>{{ formatMileage(car.mileage) || '—' }}</strong></div>
+            <div class="hl-item"><Fuel :size="19" /><span>Combustível</span><strong>{{ car.fuel || '—' }}</strong></div>
+            <div class="hl-item"><ShieldCheck :size="19" /><span>Transmissão</span><strong>{{ car.transmission || '—' }}</strong></div>
           </div>
-
-          <p v-if="car.description" class="car-desc">{{ car.description }}</p>
 
           <!-- CTA Buttons (2x2 Grid) -->
           <div class="cta-buttons">
             <button @click="openBuyModal" class="btn btn-primary btn-cta" id="details-buy-btn">
-              Comprar / Reservar
+              Reservar esta viatura
             </button>
             <button @click="addToCart" class="btn btn-cta btn-cart-outline" id="details-cart-btn">
               <ShoppingCart :size="17" />
@@ -280,7 +296,7 @@ const specColumns = computed(() => car.value ? [
             <div class="seller-avatar">{{ car.sellerName?.charAt(0) }}</div>
             <div>
               <span class="seller-name">{{ car.sellerName }}</span>
-              <span class="seller-tag">Vendedor Verificado myfeva</span>
+              <span class="seller-tag">Vendedor da viatura</span>
             </div>
             <div class="seller-actions">
               <button class="icon-btn" :class="{ active: isFavorite }" @click="toggleFav" title="Guardar">
@@ -293,6 +309,12 @@ const specColumns = computed(() => car.value ? [
           </div>
         </div>
       </div>
+
+      <section v-if="car.description" class="description-section">
+        <span class="section-eyebrow">SOBRE A VIATURA</span>
+        <h2>Descrição</h2>
+        <p>{{ car.description }}</p>
+      </section>
 
       <!-- ─── TABS ─────────────────────────────────────────── -->
       <div class="tabs-block">
@@ -834,4 +856,64 @@ const specColumns = computed(() => car.value ? [
   gap: 28px;
 }
 @media (max-width: 768px) { .similar-grid { grid-template-columns: 1fr; } }
+
+/* Detail page layout */
+.car-details-root { background: #f6f9fe; }
+.car-details-root .details-hero-banner { height: auto; min-height: 0; padding: 34px 0 30px; background: linear-gradient(120deg, #e9f2ff, #f8fbff 72%, #fff5e9); border-bottom: 1px solid #deebf8; }
+.hero-content { align-items: flex-end; gap: 20px; }
+.hero-eyebrow { color: #0757cb; font-weight: 800; letter-spacing: .13em; margin-bottom: 10px; }
+.hero-title { color: #10213e; font-size: clamp(1.8rem, 3vw, 2.65rem); letter-spacing: -.035em; line-height: 1.1; max-width: 760px; }
+.hero-subtitle { color: #5a6f8e; display: flex; align-items: center; gap: 7px; margin-top: 12px; font-size: .9rem; }
+.hero-subtitle span { padding: 0 4px; }
+.hero-breadcrumb { flex-shrink: 0; }
+.bc-link { color: #0757cb; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; background: white; padding: 11px 15px; border: 1px solid #dbe8f8; border-radius: 11px; }
+.bc-link:hover { color: #f5820b; border-color: #f8d4a8; }
+.details-main { padding-top: 34px; }
+.details-top-grid { grid-template-columns: minmax(0, 1.25fr) minmax(340px, .75fr); gap: 30px; margin-bottom: 32px; }
+.main-image-box { height: clamp(360px, 40vw, 540px); border-radius: 22px; background: radial-gradient(circle at 50% 55%, #fff 0%, #e7f0fc 100%); border: 1px solid #dfeaf7; box-shadow: 0 20px 46px rgba(21,64,125,.08); }
+.main-img { width: 91%; height: 88%; object-fit: contain; mix-blend-mode: normal; filter: drop-shadow(0 20px 22px rgba(16,33,62,.16)); }
+.condition-badge { top: 20px; left: 20px; padding: 8px 13px; background: #0757cb; letter-spacing: 0; text-transform: none; font-size: .76rem; }
+.image-counter { position: absolute; right: 20px; bottom: 20px; background: rgba(16,33,62,.8); color: #fff; border-radius: 999px; padding: 7px 12px; font-size: .76rem; font-weight: 700; }
+.gallery-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; background: white; border: 1px solid #dce6f3; box-shadow: 0 6px 16px rgba(16,33,62,.12); display: grid; place-items: center; color: #10213e; cursor: pointer; }
+.gallery-prev { left: 16px; } .gallery-next { right: 16px; }
+.gallery-arrow:hover { color: #0757cb; }
+.thumb-btn { width: 88px; height: 66px; background: #fff; border: 2px solid #dce6f3; border-radius: 12px; }
+.thumb-btn.active { border-color: #0757cb; box-shadow: 0 0 0 3px rgba(7,87,203,.12); }
+.thumb-img { mix-blend-mode: normal; }
+.info-col { background: white; border: 1px solid #dfe9f6; border-radius: 22px; padding: 27px; box-shadow: 0 20px 46px rgba(21,64,125,.07); gap: 20px; }
+.price-block { background: #f3f8ff; border: 1px solid #e0edfd; border-radius: 16px; padding: 20px 22px; }
+.price-kicker { font-size: .7rem; font-weight: 800; color: #537092; letter-spacing: .13em; }
+.price-main { color: #10213e; font-size: clamp(2rem, 3vw, 2.7rem); line-height: 1.12; margin: 6px 0; }
+.price-note { color: #687e99; line-height: 1.4; }
+.highlights-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.hl-item { display: grid; grid-template-columns: 24px 1fr; align-items: center; column-gap: 10px; padding: 12px 13px; border-radius: 12px; }
+.hl-item svg { grid-row: 1 / span 2; color: #0757cb; }
+.hl-item span { font-size: .7rem; }
+.hl-item strong { font-size: .88rem; }
+.cta-buttons { gap: 9px; }
+.cta-buttons .btn-primary { grid-column: 1 / -1; background: #f5820b; font-size: .97rem; min-height: 50px; }
+.btn-cta { min-height: 44px; border-radius: 11px; }
+.seller-row { padding: 15px; border-radius: 14px; border-color: #e1eaf5; }
+.seller-tag { color: #687e99; }
+.description-section, .tabs-block { background: #fff; border: 1px solid #dfe9f6; border-radius: 20px; padding: 28px 32px; box-shadow: 0 12px 30px rgba(21,64,125,.05); }
+.description-section { margin-bottom: 24px; }
+.section-eyebrow { color: #0757cb; font-size: .7rem; font-weight: 800; letter-spacing: .13em; }
+.description-section h2 { font-size: 1.35rem; margin: 7px 0 10px; }
+.description-section p { color: #536783; line-height: 1.75; max-width: 900px; }
+.tabs-block { margin-bottom: 42px; }
+.similar-section { border-top-color: #dce6f3; }
+@media (max-width: 960px) { .details-top-grid { grid-template-columns: 1fr; } }
+@media (max-width: 620px) {
+  .hero-content { align-items: flex-start; flex-direction: column; }
+  .details-main { padding: 20px 16px 60px; }
+  .main-image-box { height: 310px; }
+  .info-col, .description-section, .tabs-block { padding: 20px; }
+  .highlights-grid { grid-template-columns: repeat(2, 1fr); }
+  .cta-buttons { grid-template-columns: 1fr 1fr; }
+  .cta-buttons .btn-primary, .cta-buttons .btn-whatsapp { grid-column: 1 / -1; }
+  .tabs-nav { overflow-x: auto; white-space: nowrap; }
+  .tab-btn { padding-right: 0; margin-right: 24px; }
+  .features-grid { grid-template-columns: 1fr; }
+  .feature-row, .features-grid .feature-row:nth-child(even) { padding: 12px 0; }
+}
 </style>

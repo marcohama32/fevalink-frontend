@@ -115,7 +115,8 @@ const handleSubmit = async () => {
 }
 
 const goToCar = () => {
-  router.push(`/car/${createdCarId.value}`)
+  const created = carsStore.cars.find((c) => c.id === String(createdCarId.value))
+  router.push(created ? `/viatura/${created.id}` : `/viatura/${createdCarId.value}`)
 }
 </script>
 

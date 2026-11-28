@@ -18,7 +18,8 @@ const router = createRouter({
   routes: [
     { path: '/',          name: 'home',        component: HomeView        },
     { path: '/cars',      name: 'cars',        component: MarketplaceView },
-    { path: '/car/:id',   name: 'car-details', component: CarDetailsView  },
+    { path: '/viatura/:slug', name: 'car-details', component: CarDetailsView },
+    { path: '/car/:slug', name: 'car-details-legacy', component: CarDetailsView },
     { path: '/sell',      name: 'sell',        component: SellView        },
     { path: '/compare',   name: 'compare',     component: CompareView     },
     { path: '/empresa',   name: 'empresa',     component: EmpresaView     },
@@ -27,7 +28,12 @@ const router = createRouter({
     { path: '/contacto',  name: 'contacto',    component: ContactoView    },
     { path: '/login',     name: 'login',       component: LoginView       },
     { path: '/minha-conta', name: 'client-dashboard', component: ClientDashboardView, meta: { requiresAuth: true } },
-    { path: '/admin',     name: 'admin',       component: AdminView, meta: { requiresAuth: true, requiresAdmin: true } },
+    { path: '/admin', redirect: '/admin/viaturas' },
+    { path: '/admin/viaturas', name: 'admin-cars', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true, adminTab: 'cars' } },
+    { path: '/admin/compras', name: 'admin-orders', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true, adminTab: 'orders' } },
+    { path: '/admin/utilizadores', name: 'admin-users', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true, adminTab: 'users' } },
+    { path: '/admin/pesquisas', name: 'admin-top', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true, adminTab: 'top' } },
+    { path: '/admin/mensagens', name: 'admin-messages', component: AdminView, meta: { requiresAuth: true, requiresAdmin: true, adminTab: 'messages' } },
   ],
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition

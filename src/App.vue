@@ -6,7 +6,7 @@ import LoginModal from './components/LoginModal.vue'
 import VerificationBanner from './components/VerificationBanner.vue'
 import { computed } from 'vue'
 const route = useRoute()
-const isAdminPage = computed(() => route.name === 'admin')
+const isAdminPage = computed(() => route.path.startsWith('/admin'))
 </script>
 
 <template>

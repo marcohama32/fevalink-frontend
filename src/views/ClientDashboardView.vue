@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useClientStore } from '../stores/client'
+import { getCarPath } from '../utils/carUrl'
 import { ShoppingCart, Package, TrendingUp, Heart, Trash2, CheckCircle2, Mail, MapPin, FileText, ExternalLink } from '@lucide/vue'
 
 const auth = useAuthStore()
@@ -132,7 +133,7 @@ onMounted(() => {
             <div v-for="car in client.cart" :key="car.id" class="cart-item">
               <img :src="car.image" :alt="car.title" />
               <div class="cart-info">
-                <RouterLink :to="`/car/${car.id}`"><strong>{{ car.title }}</strong></RouterLink>
+                <RouterLink :to="getCarPath(car)"><strong>{{ car.title }}</strong></RouterLink>
                 <small>{{ car.year }} · {{ car.location }} · {{ car.transmission }}</small>
                 <span class="price">{{ formatPrice(car.price) }}</span>
               </div>
@@ -259,7 +260,7 @@ onMounted(() => {
       <!-- Top Carros Pesquisados -->
       <div v-else-if="activeTab === 'top'" class="panel-card">
         <div class="cars-grid">
-          <RouterLink v-for="car in client.topSearched" :key="car.id" :to="`/car/${car.id}`" class="mini-card">
+          <RouterLink v-for="car in client.topSearched" :key="car.id" :to="getCarPath(car)" class="mini-card">
             <img :src="car.image" :alt="car.title" />
             <strong>{{ car.title }}</strong>
             <span class="price">{{ formatPrice(car.price) }}</span>
@@ -276,7 +277,7 @@ onMounted(() => {
           <RouterLink to="/cars" class="btn btn-primary">Explorar Viaturas</RouterLink>
         </div>
         <div v-else class="cars-grid">
-          <RouterLink v-for="car in client.favorites" :key="car.id" :to="`/car/${car.id}`" class="mini-card">
+          <RouterLink v-for="car in client.favorites" :key="car.id" :to="getCarPath(car)" class="mini-card">
             <img :src="car.image" :alt="car.title" />
             <strong>{{ car.title }}</strong>
             <span class="price">{{ formatPrice(car.price) }}</span>
