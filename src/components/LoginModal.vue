@@ -14,15 +14,24 @@ const client = useClientStore()
 const name     = ref('')
 const email    = ref('')
 const password = ref('')
+const otpCode  = ref('')
+const newPw    = ref('')
 const showPw   = ref(false)
 const loading  = ref(false)
 const error    = ref('')
-const tab      = ref('login') // 'login' | 'register'
+const info     = ref('')
+const tab      = ref('login') // 'login' | 'register' | 'verify-otp' | 'forgot' | 'reset'
 
 const close = () => {
   ui.closeLogin()
   error.value   = ''
+  info.value    = ''
   loading.value = false
+  otpCode.value = ''
+  newPw.value   = ''
+  if (tab.value !== 'login' && tab.value !== 'register') {
+    tab.value = 'login'
+  }
 }
 
 // Close on backdrop click
@@ -30,27 +39,70 @@ const onBackdrop = (e) => {
   if (e.target === e.currentTarget) close()
 }
 
+const finishAuth = (user) => {
+  name.value = ''
+  password.value = ''
+  otpCode.value = ''
+  close()
+  if (user?.role === 'admin') {
+    router.push('/admin')
+  } else {
+    client.loadDashboard()
+  }
+}
+
+const handleResend = async () => {
+  error.value = ''
+  info.value = ''
+  try {
+    const purpose = tab.value === 'reset' ? 'reset_password' : 'register'
+    const res = await auth.resendOtp(email.value, purpose)
+    info.value = res.message || 'Novo código OTP enviado.'
+  } catch (err) {
+    error.value = err.message || 'Erro ao reenviar OTP.'
+  }
+}
+
 const submit = async () => {
   error.value = ''
-  if (!email.value || !password.value || (tab.value === 'register' && !name.value.trim())) {
-    error.value = 'Preencha todos os campos.'
-    return
-  }
+  info.value = ''
   loading.value = true
   try {
-    const user = tab.value === 'login'
-      ? await auth.login(email.value, password.value)
-      : await auth.register(name.value, email.value, password.value)
-    name.value = ''
-    password.value = ''
-    close()
-    if (user?.role === 'admin') {
-      router.push('/admin')
-    } else {
-      client.loadDashboard()
+    if (tab.value === 'login') {
+      if (!email.value || !password.value) throw new Error('Preencha todos os campos.')
+      const user = await auth.login(email.value, password.value)
+      finishAuth(user)
+    } else if (tab.value === 'register') {
+      if (!name.value.trim() || !email.value || !password.value) throw new Error('Preencha todos os campos.')
+      const res = await auth.register(name.value, email.value, password.value)
+      info.value = res.message || 'Código OTP enviado para o seu email.'
+      tab.value = 'verify-otp'
+    } else if (tab.value === 'verify-otp') {
+      if (!otpCode.value.trim()) throw new Error('Introduza o código OTP de 6 dígitos.')
+      const user = await auth.verifyOtp(email.value, otpCode.value)
+      finishAuth(user)
+    } else if (tab.value === 'forgot') {
+      if (!email.value) throw new Error('Indique o seu email.')
+      const res = await auth.forgotPassword(email.value)
+      info.value = res.message || 'Código OTP enviado para recuperação.'
+      tab.value = 'reset'
+    } else if (tab.value === 'reset') {
+      if (!otpCode.value.trim() || newPw.value.length < 6) {
+        throw new Error('Introduza o código OTP e a nova palavra-passe (mín. 6 caracteres).')
+      }
+      const res = await auth.resetPassword(email.value, otpCode.value, newPw.value)
+      info.value = res.message || 'Palavra-passe atualizada!'
+      otpCode.value = ''
+      newPw.value = ''
+      tab.value = 'login'
     }
   } catch (err) {
-    error.value = err.message || 'Erro ao autenticar.'
+    if (err.data?.requiresOtp) {
+      info.value = err.message
+      tab.value = 'verify-otp'
+    } else {
+      error.value = err.message || 'Erro ao autenticar.'
+    }
   } finally {
     loading.value = false
   }
@@ -85,16 +137,27 @@ const submit = async () => {
               <button class="lm-close" @click="close" aria-label="Fechar"><X :size="20" /></button>
 
               <!-- Tabs -->
-              <div class="lm-tabs">
-                <button class="lm-tab" :class="{ active: tab === 'login' }"    @click="tab = 'login'">Iniciar Sessão</button>
-                <button class="lm-tab" :class="{ active: tab === 'register' }" @click="tab = 'register'">Criar Conta</button>
+              <div v-if="tab === 'login' || tab === 'register'" class="lm-tabs">
+                <button class="lm-tab" :class="{ active: tab === 'login' }"    @click="tab = 'login'; error=''; info=''">Iniciar Sessão</button>
+                <button class="lm-tab" :class="{ active: tab === 'register' }" @click="tab = 'register'; error=''; info=''">Criar Conta</button>
+              </div>
+              <div v-else class="lm-tabs">
+                <button class="lm-tab active" type="button">
+                  {{ tab === 'verify-otp' ? 'Confirmar Código OTP' : 'Recuperar Palavra-passe' }}
+                </button>
+                <button class="lm-tab" type="button" @click="tab = 'login'; error=''; info=''">Voltar ao Login</button>
               </div>
 
               <p class="lm-subtitle">
-                {{ tab === 'login' ? 'Aceda ao seu painel de viaturas.' : 'Junte-se a mais de 10.000 compradores.' }}
+                <template v-if="tab === 'login'">Aceda ao seu painel de viaturas.</template>
+                <template v-else-if="tab === 'register'">Junte-se a mais de 10.000 compradores.</template>
+                <template v-else-if="tab === 'verify-otp'">Introduza o código de 6 dígitos enviado para {{ email }}.</template>
+                <template v-else-if="tab === 'forgot'">Indique o seu email para receber o código OTP de recuperação.</template>
+                <template v-else>Introduza o código OTP recebido e a sua nova palavra-passe.</template>
               </p>
 
               <div v-if="error" class="lm-error">{{ error }}</div>
+              <div v-if="info" style="background:#dbeafe;color:#1e40af;padding:10px 12px;border-radius:8px;font-size:0.85rem;margin-bottom:12px;">{{ info }}</div>
 
               <form @submit.prevent="submit" class="lm-form">
 
@@ -105,7 +168,7 @@ const submit = async () => {
                   </div>
                 </div>
 
-                <div class="lm-field">
+                <div v-if="tab !== 'verify-otp'" class="lm-field">
                   <label for="lm-email">Email</label>
                   <div class="lm-input-wrap">
                     <Mail class="lm-field-icon" :size="16" />
@@ -113,10 +176,10 @@ const submit = async () => {
                   </div>
                 </div>
 
-                <div class="lm-field">
+                <div v-if="tab === 'login' || tab === 'register'" class="lm-field">
                   <div class="lm-label-row">
                     <label for="lm-pw">Palavra-passe</label>
-                    <a v-if="tab === 'login'" href="#" class="lm-forgot">Esqueceu?</a>
+                    <a v-if="tab === 'login'" href="#" class="lm-forgot" @click.prevent="tab = 'forgot'; error=''; info=''">Esqueceu?</a>
                   </div>
                   <div class="lm-input-wrap">
                     <Lock class="lm-field-icon" :size="16" />
@@ -135,9 +198,31 @@ const submit = async () => {
                   </div>
                 </div>
 
+                <div v-if="tab === 'verify-otp' || tab === 'reset'" class="lm-field">
+                  <div class="lm-label-row">
+                    <label for="lm-otp">Código OTP (6 dígitos)</label>
+                    <a href="#" class="lm-forgot" @click.prevent="handleResend">Reenviar código</a>
+                  </div>
+                  <div class="lm-input-wrap">
+                    <input id="lm-otp" v-model="otpCode" type="text" maxlength="6" placeholder="000000" class="lm-input" style="letter-spacing:4px;font-weight:700;" required />
+                  </div>
+                </div>
+
+                <div v-if="tab === 'reset'" class="lm-field">
+                  <label for="lm-new-pw">Nova Palavra-passe</label>
+                  <div class="lm-input-wrap">
+                    <Lock class="lm-field-icon" :size="16" />
+                    <input id="lm-new-pw" v-model="newPw" type="password" minlength="6" placeholder="Mínimo 6 caracteres" class="lm-input lm-input-icon" required />
+                  </div>
+                </div>
+
                 <button type="submit" class="lm-submit" :disabled="loading" id="login-modal-submit">
                   <span v-if="loading" class="lm-spinner"></span>
-                  <span v-else>{{ tab === 'login' ? 'Iniciar Sessão' : 'Criar Conta Gratuita' }}</span>
+                  <span v-else-if="tab === 'login'">Iniciar Sessão</span>
+                  <span v-else-if="tab === 'register'">Criar Conta e Enviar OTP</span>
+                  <span v-else-if="tab === 'verify-otp'">Verificar Código OTP</span>
+                  <span v-else-if="tab === 'forgot'">Enviar Código OTP</span>
+                  <span v-else>Atualizar Palavra-passe</span>
                 </button>
               </form>
 

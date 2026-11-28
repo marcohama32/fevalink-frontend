@@ -36,12 +36,40 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   const register = async (name, email, password) => {
-    const data = await apiFetch('/auth/register', {
+    return apiFetch('/auth/register', {
       method: 'POST',
       body: JSON.stringify({ name, email, password })
     })
+  }
+
+  const verifyOtp = async (email, code) => {
+    const data = await apiFetch('/auth/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, code })
+    })
     setSession(data.token, data.user)
     return data.user
+  }
+
+  const resendOtp = async (email, purpose = 'register') => {
+    return apiFetch('/auth/resend-otp', {
+      method: 'POST',
+      body: JSON.stringify({ email, purpose })
+    })
+  }
+
+  const forgotPassword = async (email) => {
+    return apiFetch('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email })
+    })
+  }
+
+  const resetPassword = async (email, code, newPassword) => {
+    return apiFetch('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, newPassword })
+    })
   }
 
   const fetchMe = async () => {
@@ -68,6 +96,10 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     login,
     register,
+    verifyOtp,
+    resendOtp,
+    forgotPassword,
+    resetPassword,
     fetchMe,
     logout
   }

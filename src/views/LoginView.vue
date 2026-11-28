@@ -8,29 +8,72 @@ import { Mail, Lock, Eye, EyeOff } from '@lucide/vue'
 const router = useRouter()
 const auth = useAuthStore()
 const client = useClientStore()
+const name = ref('')
 const email = ref('')
 const password = ref('')
+const otpCode = ref('')
+const newPw = ref('')
 const showPw = ref(false)
 const loading = ref(false)
 const error = ref('')
+const info = ref('')
+const mode = ref('login') // 'login' | 'register' | 'verify-otp' | 'forgot' | 'reset'
+
+const finishAuth = (user) => {
+  if (user?.role === 'admin') {
+    router.push('/admin')
+  } else {
+    client.loadDashboard()
+    router.push('/')
+  }
+}
+
+const handleResend = async () => {
+  error.value = ''
+  info.value = ''
+  try {
+    const res = await auth.resendOtp(email.value, mode.value === 'reset' ? 'reset_password' : 'register')
+    info.value = res.message || 'Novo código OTP enviado.'
+  } catch (err) {
+    error.value = err.message || 'Erro ao reenviar OTP.'
+  }
+}
 
 const login = async () => {
   error.value = ''
-  if (!email.value || !password.value) {
-    error.value = 'Preencha todos os campos.'
-    return
-  }
+  info.value = ''
   loading.value = true
   try {
-    const user = await auth.login(email.value, password.value)
-    if (user?.role === 'admin') {
-      router.push('/admin')
-    } else {
-      client.loadDashboard()
-      router.push('/')
+    if (mode.value === 'login') {
+      if (!email.value || !password.value) throw new Error('Preencha todos os campos.')
+      const user = await auth.login(email.value, password.value)
+      finishAuth(user)
+    } else if (mode.value === 'register') {
+      if (!name.value.trim() || !email.value || !password.value) throw new Error('Preencha todos os campos.')
+      const res = await auth.register(name.value, email.value, password.value)
+      info.value = res.message || 'Código OTP enviado para o seu email.'
+      mode.value = 'verify-otp'
+    } else if (mode.value === 'verify-otp') {
+      const user = await auth.verifyOtp(email.value, otpCode.value)
+      finishAuth(user)
+    } else if (mode.value === 'forgot') {
+      const res = await auth.forgotPassword(email.value)
+      info.value = res.message || 'Código OTP enviado.'
+      mode.value = 'reset'
+    } else if (mode.value === 'reset') {
+      const res = await auth.resetPassword(email.value, otpCode.value, newPw.value)
+      info.value = res.message || 'Palavra-passe atualizada!'
+      otpCode.value = ''
+      newPw.value = ''
+      mode.value = 'login'
     }
   } catch (err) {
-    error.value = err.message || 'Falha ao iniciar sessão.'
+    if (err.data?.requiresOtp) {
+      info.value = err.message
+      mode.value = 'verify-otp'
+    } else {
+      error.value = err.message || 'Falha ao iniciar sessão.'
+    }
   } finally {
     loading.value = false
   }
@@ -50,13 +93,32 @@ const login = async () => {
 
     <div class="lp-right">
       <div class="lp-form-box">
-        <h1 class="lp-title">Bem-vindo de volta</h1>
-        <p class="lp-subtitle">Inicie sessão para aceder à sua conta.</p>
+        <h1 class="lp-title">
+          <template v-if="mode === 'login'">Bem-vindo de volta</template>
+          <template v-else-if="mode === 'register'">Criar conta</template>
+          <template v-else-if="mode === 'verify-otp'">Verificar Email (OTP)</template>
+          <template v-else>Recuperar palavra-passe</template>
+        </h1>
+        <p class="lp-subtitle">
+          <template v-if="mode === 'login'">Inicie sessão para aceder à sua conta.</template>
+          <template v-else-if="mode === 'register'">Registe-se e confirme com o código OTP enviado por email.</template>
+          <template v-else-if="mode === 'verify-otp'">Introduza o código de 6 dígitos enviado para {{ email }}.</template>
+          <template v-else-if="mode === 'forgot'">Indique o seu email para receber o código OTP.</template>
+          <template v-else>Introduza o código OTP e a sua nova palavra-passe.</template>
+        </p>
 
         <div v-if="error" class="lp-error">{{ error }}</div>
+        <div v-if="info" style="background:#dbeafe;color:#1e40af;padding:10px 12px;border-radius:8px;font-size:0.88rem;margin-bottom:14px;">{{ info }}</div>
 
         <form @submit.prevent="login" class="lp-form" id="login-form">
-          <div class="lp-field">
+          <div v-if="mode === 'register'" class="lp-field">
+            <label for="lp-name">Nome Completo</label>
+            <div class="lp-input-wrap">
+              <input id="lp-name" v-model="name" type="text" placeholder="O seu nome completo" required class="lp-input" style="padding-left:14px;" />
+            </div>
+          </div>
+
+          <div v-if="mode !== 'verify-otp'" class="lp-field">
             <label for="lp-email">Email</label>
             <div class="lp-input-wrap">
               <Mail class="lp-field-icon" :size="17" />
@@ -71,7 +133,7 @@ const login = async () => {
             </div>
           </div>
 
-          <div class="lp-field">
+          <div v-if="mode === 'login' || mode === 'register'" class="lp-field">
             <label for="lp-password">Palavra-passe</label>
             <div class="lp-input-wrap">
               <Lock class="lp-field-icon" :size="17" />
@@ -88,14 +150,36 @@ const login = async () => {
                 <EyeOff v-else :size="16" />
               </button>
             </div>
+            <div v-if="mode === 'login'" class="lp-forgot-row">
+              <a href="#" class="lp-forgot" @click.prevent="mode = 'forgot'; error=''; info=''">Esqueceu a palavra-passe?</a>
+            </div>
+          </div>
+
+          <div v-if="mode === 'verify-otp' || mode === 'reset'" class="lp-field">
+            <label for="lp-otp">Código OTP (6 dígitos)</label>
+            <div class="lp-input-wrap">
+              <input id="lp-otp" v-model="otpCode" type="text" maxlength="6" placeholder="000000" required class="lp-input" style="padding-left:14px;letter-spacing:4px;font-weight:700;" />
+            </div>
             <div class="lp-forgot-row">
-              <a href="#" class="lp-forgot">Esqueceu a palavra-passe?</a>
+              <a href="#" class="lp-forgot" @click.prevent="handleResend">Reenviar código OTP</a>
+            </div>
+          </div>
+
+          <div v-if="mode === 'reset'" class="lp-field">
+            <label for="lp-newpw">Nova Palavra-passe</label>
+            <div class="lp-input-wrap">
+              <Lock class="lp-field-icon" :size="17" />
+              <input id="lp-newpw" v-model="newPw" type="password" minlength="6" placeholder="Mínimo 6 caracteres" required class="lp-input" />
             </div>
           </div>
 
           <button type="submit" class="lp-submit-btn" :disabled="loading" id="login-submit-btn">
             <span v-if="loading" class="lp-spinner"></span>
-            <span v-else>Iniciar Sessão</span>
+            <span v-else-if="mode === 'login'">Iniciar Sessão</span>
+            <span v-else-if="mode === 'register'">Criar Conta e Enviar OTP</span>
+            <span v-else-if="mode === 'verify-otp'">Verificar Código OTP</span>
+            <span v-else-if="mode === 'forgot'">Enviar Código OTP</span>
+            <span v-else>Atualizar Palavra-passe</span>
           </button>
         </form>
 
@@ -113,8 +197,14 @@ const login = async () => {
         </div>
 
         <p class="lp-register-link">
-          Não tem conta?
-          <a href="#" id="login-register-link">Registe-se gratuitamente</a>
+          <template v-if="mode === 'login'">
+            Não tem conta?
+            <a href="#" id="login-register-link" @click.prevent="mode = 'register'; error=''; info=''">Registe-se gratuitamente</a>
+          </template>
+          <template v-else>
+            Já tem conta?
+            <a href="#" @click.prevent="mode = 'login'; error=''; info=''">Voltar ao Login</a>
+          </template>
         </p>
       </div>
     </div>
