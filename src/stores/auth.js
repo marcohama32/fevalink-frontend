@@ -10,6 +10,7 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref(JSON.parse(localStorage.getItem(USER_KEY) || 'null'))
 
   const isAuthenticated = computed(() => Boolean(token.value && user.value))
+  const isAdmin = computed(() => user.value?.role === 'admin')
 
   const setSession = (newToken, newUser) => {
     token.value = newToken
@@ -64,10 +65,10 @@ export const useAuthStore = defineStore('auth', () => {
     token,
     user,
     isAuthenticated,
+    isAdmin,
     login,
     register,
     fetchMe,
     logout
   }
 })
-

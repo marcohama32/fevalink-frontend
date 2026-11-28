@@ -1,18 +1,34 @@
 <script setup>
-import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { ref, onMounted } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
 import { useUIStore } from '../stores/ui'
 import { useAuthStore } from '../stores/auth'
+import { useClientStore } from '../stores/client'
 import { 
-  Car, Heart, Search, ShoppingBag, User, Phone, Clock, 
+  Car, Heart, Search, ShoppingBag, ShoppingCart, User, Phone, Clock, 
   Globe, Menu, X 
 } from '@lucide/vue'
 
+const router = useRouter()
 const carsStore = useCarsStore()
 const ui = useUIStore()
 const auth = useAuthStore()
+const client = useClientStore()
 const isMenuOpen = ref(false)
+
+const handleLogout = () => {
+  auth.logout()
+  client.clear()
+  isMenuOpen.value = false
+  router.push('/')
+}
+
+onMounted(() => {
+  if (auth.isAuthenticated && !auth.isAdmin) {
+    client.loadDashboard()
+  }
+})
 
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value
@@ -94,12 +110,26 @@ const toggleMenu = () => {
             <span v-if="carsStore.compareList.length > 0" class="badge-count count-blue">{{ carsStore.compareList.length }}</span>
           </RouterLink>
 
+          <RouterLink v-if="auth.isAuthenticated && !auth.isAdmin" to="/minha-conta" class="nav-action-btn" title="Carrinho & Minha Conta" id="nav-action-client-cart">
+            <ShoppingCart :size="18" />
+            <span v-if="client.cartCount > 0" class="badge-count">{{ client.cartCount }}</span>
+          </RouterLink>
+
           <button v-if="!auth.isAuthenticated" @click="ui.openLogin()" class="btn btn-primary btn-sell-car" id="nav-action-login">
             Entrar
           </button>
-          <button v-else @click="auth.logout()" class="btn btn-primary btn-sell-car" id="nav-action-logout" :title="auth.user?.email">
-            {{ auth.user?.name?.split(' ')[0] || 'Conta' }} · Sair
-          </button>
+          <template v-else>
+            <RouterLink
+              :to="auth.isAdmin ? '/admin' : '/minha-conta'"
+              class="btn btn-primary btn-sell-car"
+              id="nav-action-account"
+            >
+              {{ auth.isAdmin ? 'Painel Admin' : (auth.user?.name?.split(' ')[0] || 'Minha Conta') }}
+            </RouterLink>
+            <button @click="handleLogout" class="nav-action-btn" id="nav-action-logout" title="Terminar Sessão">
+              Sair
+            </button>
+          </template>
 
           <!-- Mobile Toggle Button -->
           <button class="mobile-menu-toggle" @click="toggleMenu" aria-label="Abrir Menu" id="nav-mobile-toggle">
@@ -122,9 +152,19 @@ const toggleMenu = () => {
           <button v-if="!auth.isAuthenticated" @click="ui.openLogin(); isMenuOpen = false" class="btn btn-primary mobile-sell-btn" id="nav-mobile-login">
             Entrar
           </button>
-          <button v-else @click="auth.logout(); isMenuOpen = false" class="btn btn-primary mobile-sell-btn" id="nav-mobile-logout">
-            {{ auth.user?.name?.split(' ')[0] || 'Conta' }} · Sair
-          </button>
+          <template v-else>
+            <RouterLink
+              :to="auth.isAdmin ? '/admin' : '/minha-conta'"
+              @click="isMenuOpen = false"
+              class="btn btn-primary mobile-sell-btn"
+              id="nav-mobile-account"
+            >
+              {{ auth.isAdmin ? 'Painel Admin' : 'Minha Conta' }}
+            </RouterLink>
+            <button @click="handleLogout" class="mobile-menu-link" id="nav-mobile-logout">
+              Sair
+            </button>
+          </template>
         </div>
       </transition>
     </nav>

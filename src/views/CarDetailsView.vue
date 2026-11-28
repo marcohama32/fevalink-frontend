@@ -1,25 +1,54 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useCarsStore } from '../stores/cars'
+import { useAuthStore } from '../stores/auth'
+import { useClientStore } from '../stores/client'
+import { useUIStore } from '../stores/ui'
 import CarCard from '../components/CarCard.vue'
 import {
   Heart, BarChart3, Phone, MessageCircle,
-  ArrowLeft, ShieldCheck, MapPin, Star
+  ArrowLeft, ShieldCheck, MapPin, Star, ShoppingCart
 } from '@lucide/vue'
 
 const route  = useRoute()
 const router = useRouter()
 const carsStore = useCarsStore()
+const auth = useAuthStore()
+const client = useClientStore()
+const ui = useUIStore()
 
 const carId = computed(() => route.params.id)
 const car   = computed(() => carsStore.cars.find(c => c.id === carId.value))
+const cartFeedback = ref(false)
+
+const recordView = () => {
+  if (carId.value) client.trackActivity({ carId: carId.value })
+}
+onMounted(recordView)
+watch(carId, recordView)
 
 const isFavorite = computed(() => car.value ? carsStore.favorites.includes(car.value.id) : false)
 const isCompared  = computed(() => car.value ? carsStore.compareList.some(c => c.id === car.value.id) : false)
+const isInCart = computed(() => car.value ? client.cart.some(c => c.id === car.value.id) : false)
 
-const toggleFav  = () => car.value && carsStore.toggleFavorite(car.value.id)
+const toggleFav  = () => {
+  if (!car.value) return
+  carsStore.toggleFavorite(car.value.id)
+  if (auth.isAuthenticated) client.toggleFavoriteApi(car.value.id).catch(() => {})
+}
 const toggleComp = () => car.value && carsStore.toggleCompare(car.value)
+
+const addToCart = async () => {
+  if (!car.value) return
+  if (!auth.isAuthenticated) {
+    ui.openLogin()
+    return
+  }
+  await client.addToCart(car.value.id)
+  cartFeedback.value = true
+  setTimeout(() => { cartFeedback.value = false }, 2200)
+}
 
 const formatPrice = (v) =>
   v ? new Intl.NumberFormat('pt-MZ', { style: 'currency', currency: 'MZN', minimumFractionDigits: 0 })
@@ -185,9 +214,13 @@ const specColumns = computed(() => car.value ? [
 
           <!-- CTA Buttons -->
           <div class="cta-buttons">
-            <a :href="whatsappUrl" target="_blank" rel="noopener" class="btn btn-primary btn-cta" id="details-whatsapp-btn">
+            <button @click="addToCart" class="btn btn-primary btn-cta" id="details-cart-btn">
+              <ShoppingCart :size="17" />
+              {{ cartFeedback ? 'Adicionado!' : (isInCart ? 'No Carrinho' : 'Adicionar ao Carrinho') }}
+            </button>
+            <a :href="whatsappUrl" target="_blank" rel="noopener" class="btn btn-outline btn-cta" id="details-whatsapp-btn">
               <MessageCircle :size="17" />
-              Contactar via WhatsApp
+              WhatsApp
             </a>
             <a :href="'tel:' + car.sellerPhone" class="btn btn-outline btn-cta" id="details-phone-btn">
               <Phone :size="17" />

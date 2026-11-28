@@ -1,11 +1,15 @@
 <script setup>
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useUIStore } from '../stores/ui'
 import { useAuthStore } from '../stores/auth'
+import { useClientStore } from '../stores/client'
 import { Mail, Lock, Eye, EyeOff, X } from '@lucide/vue'
 
+const router = useRouter()
 const ui = useUIStore()
 const auth = useAuthStore()
+const client = useClientStore()
 
 const name     = ref('')
 const email    = ref('')
@@ -34,14 +38,17 @@ const submit = async () => {
   }
   loading.value = true
   try {
-    if (tab.value === 'login') {
-      await auth.login(email.value, password.value)
-    } else {
-      await auth.register(name.value, email.value, password.value)
-    }
+    const user = tab.value === 'login'
+      ? await auth.login(email.value, password.value)
+      : await auth.register(name.value, email.value, password.value)
     name.value = ''
     password.value = ''
     close()
+    if (user?.role === 'admin') {
+      router.push('/admin')
+    } else {
+      client.loadDashboard()
+    }
   } catch (err) {
     error.value = err.message || 'Erro ao autenticar.'
   } finally {

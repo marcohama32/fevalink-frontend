@@ -2,10 +2,12 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { useClientStore } from '../stores/client'
 import { Mail, Lock, Eye, EyeOff } from '@lucide/vue'
 
 const router = useRouter()
 const auth = useAuthStore()
+const client = useClientStore()
 const email = ref('')
 const password = ref('')
 const showPw = ref(false)
@@ -20,8 +22,13 @@ const login = async () => {
   }
   loading.value = true
   try {
-    await auth.login(email.value, password.value)
-    router.push('/')
+    const user = await auth.login(email.value, password.value)
+    if (user?.role === 'admin') {
+      router.push('/admin')
+    } else {
+      client.loadDashboard()
+      router.push('/')
+    }
   } catch (err) {
     error.value = err.message || 'Falha ao iniciar sessão.'
   } finally {
