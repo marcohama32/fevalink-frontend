@@ -7,7 +7,7 @@ import { useCarsStore } from '../stores/cars'
 import { useClientStore } from '../stores/client'
 import VerificationBanner from '../components/VerificationBanner.vue'
 import { compressImageFiles } from '../utils/imageUpload'
-import { ALL_CAR_MAKES, getModelsForMake } from '../data/carCatalog'
+import { ALL_CAR_MAKES, DEFAULT_CAR_FEATURES, getModelsForMake } from '../data/carCatalog'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
   RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload
@@ -35,6 +35,8 @@ const messages = ref([])
 // ─── Cars CRUD Modal ─────────────────────────────────────────
 const showCarModal = ref(false)
 const editingCarId = ref(null)
+const carModalTab = ref('general') // 'general' | 'features' | 'specs'
+const customFeature = ref('')
 const carSaving = ref(false)
 const carFormError = ref('')
 const carImageOptions = [
@@ -49,6 +51,13 @@ const carImageOptions = [
   { label: 'Mercedes GLE Prata', value: '/images/transparent/silver_gle.png' }
 ]
 const carCategoryOptions = ['SUV', 'Sedan', 'Pickup', 'Coupe', 'Cabriolet', 'Híbrido', 'Eléctrico', 'Minivan']
+const emptySpecs = () => ({
+  displacement: '', power: '', torque: '', cylinders: '4',
+  gearbox: '', drive: '', length: '', width: '', height: '',
+  wheelbase: '', weight: '', tankCapacity: '', trunk: '',
+  seats: '5', warranty: '6 meses (peças mecânicas)', documentation: 'Completa & Verificada'
+})
+
 const emptyCarForm = () => ({
   title: '', make: '', model: '', year: new Date().getFullYear(),
   price: '', mileage: 0, transmission: 'Automática', fuel: 'Gasolina',
@@ -57,13 +66,16 @@ const emptyCarForm = () => ({
   category: 'Sedan', active: true,
   condition: 'Importado Recém-chegado', steering: 'Direita (RHD)',
   engine: '', sellerName: 'FevaLink Stand', sellerPhone: '+258 84 000 0000',
-  featured: false, description: ''
+  featured: false, description: '',
+  features: [...DEFAULT_CAR_FEATURES.slice(0, 10)],
+  specs: emptySpecs()
 })
 const carForm = ref(emptyCarForm())
 const availableModels = computed(() => getModelsForMake(carForm.value.make))
 
 const openNewCarModal = () => {
   editingCarId.value = null
+  carModalTab.value = 'general'
   carForm.value = emptyCarForm()
   carFormError.value = ''
   showCarModal.value = true
@@ -71,6 +83,7 @@ const openNewCarModal = () => {
 
 const openEditCarModal = (car) => {
   editingCarId.value = car.id
+  carModalTab.value = 'general'
   carForm.value = {
     title: car.title || '', make: car.make || '', model: car.model || '',
     year: car.year || new Date().getFullYear(), price: car.price || '',
@@ -82,10 +95,27 @@ const openEditCarModal = (car) => {
     condition: car.condition || 'Usado de Moçambique', steering: car.steering || 'Direita (RHD)',
     engine: car.engine || '', sellerName: car.sellerName || '',
     sellerPhone: car.sellerPhone || '', featured: Boolean(car.featured),
-    description: car.description || ''
+    description: car.description || '',
+    features: Array.isArray(car.features) && car.features.length ? [...car.features] : [...DEFAULT_CAR_FEATURES.slice(0, 10)],
+    specs: { ...emptySpecs(), ...(car.specs || {}) }
   }
   carFormError.value = ''
   showCarModal.value = true
+}
+
+const toggleCarFeature = (feat) => {
+  const list = carForm.value.features
+  const idx = list.indexOf(feat)
+  if (idx > -1) list.splice(idx, 1)
+  else list.push(feat)
+}
+
+const addCustomFeature = () => {
+  const f = customFeature.value.trim()
+  if (f && !carForm.value.features.includes(f)) {
+    carForm.value.features.push(f)
+  }
+  customFeature.value = ''
 }
 
 const handleCarImagesUpload = async (e) => {
@@ -625,8 +655,14 @@ watch(() => auth.isVerified, (verified) => {
           <h3>{{ editingCarId ? 'Editar Viatura' : 'Nova Viatura' }}</h3>
           <button class="crud-close" @click="showCarModal = false"><X :size="18" /></button>
         </div>
+        <div class="modal-tabs">
+          <button type="button" :class="{ active: carModalTab === 'general' }" @click="carModalTab = 'general'">1. Dados &amp; Fotos</button>
+          <button type="button" :class="{ active: carModalTab === 'features' }" @click="carModalTab = 'features'">2. Características ({{ carForm.features.length }})</button>
+          <button type="button" :class="{ active: carModalTab === 'specs' }" @click="carModalTab = 'specs'">3. Especificações Técnicas</button>
+        </div>
         <div v-if="carFormError" class="admin-error">{{ carFormError }}</div>
         <form @submit.prevent="saveCar" class="crud-form">
+          <div v-show="carModalTab === 'general'" class="crud-tab-pane">
           <div class="crud-grid">
             <label>Título *<input v-model="carForm.title" required placeholder="Ex: Toyota Hilux 2.8" /></label>
             <label>Marca *<input v-model="carForm.make" list="admin-makes-list" required placeholder="Selecione ou escreva a marca" /></label>
@@ -681,6 +717,13 @@ watch(() => auth.isVerified, (verified) => {
               </select>
             </label>
             <label>Motor<input v-model="carForm.engine" placeholder="Ex: 2.8L Turbo" /></label>
+            <label>Cor<input v-model="carForm.color" placeholder="Ex: Cinza Metálico" /></label>
+            <label>Volante
+              <select v-model="carForm.steering">
+                <option>Direita (RHD)</option>
+                <option>Esquerda (LHD)</option>
+              </select>
+            </label>
             <label>Vendedor *<input v-model="carForm.sellerName" required /></label>
             <label>Telefone Vendedor *<input v-model="carForm.sellerPhone" required /></label>
           </div>
@@ -699,6 +742,44 @@ watch(() => auth.isVerified, (verified) => {
           <label>Descrição<textarea v-model="carForm.description" rows="2"></textarea></label>
           <label class="crud-check"><input type="checkbox" v-model="carForm.active" /> Viatura ativa (visível na web)</label>
           <label class="crud-check"><input type="checkbox" v-model="carForm.featured" /> Viatura em destaque</label>
+          </div>
+
+          <!-- Tab 2: Features -->
+          <div v-show="carModalTab === 'features'" class="crud-tab-pane">
+            <div class="features-check-grid">
+              <label v-for="feat in DEFAULT_CAR_FEATURES" :key="feat" class="crud-check">
+                <input type="checkbox" :checked="carForm.features.includes(feat)" @change="toggleCarFeature(feat)" />
+                {{ feat }}
+              </label>
+            </div>
+            <div class="custom-feat-row">
+              <input v-model="customFeature" placeholder="Adicionar outra característica (ex: Apple CarPlay)" @keydown.enter.prevent="addCustomFeature" />
+              <button type="button" class="btn btn-outline btn-sm" @click="addCustomFeature">Adicionar</button>
+            </div>
+          </div>
+
+          <!-- Tab 3: Specs -->
+          <div v-show="carModalTab === 'specs'" class="crud-tab-pane">
+            <div class="crud-grid">
+              <label>Cilindrada<input v-model="carForm.specs.displacement" placeholder="Ex: 2755 cc" /></label>
+              <label>Potência Máx.<input v-model="carForm.specs.power" placeholder="Ex: 204 cv" /></label>
+              <label>Binário Máx.<input v-model="carForm.specs.torque" placeholder="Ex: 500 Nm" /></label>
+              <label>Nº Cilindros<input v-model="carForm.specs.cylinders" placeholder="Ex: 4" /></label>
+              <label>Caixa de Velocidades<input v-model="carForm.specs.gearbox" placeholder="Ex: Automática 6 Vel." /></label>
+              <label>Tracção<input v-model="carForm.specs.drive" placeholder="Ex: 4x4 / Dianteira" /></label>
+              <label>Comprimento<input v-model="carForm.specs.length" placeholder="Ex: 5.325 mm" /></label>
+              <label>Largura<input v-model="carForm.specs.width" placeholder="Ex: 1.855 mm" /></label>
+              <label>Altura<input v-model="carForm.specs.height" placeholder="Ex: 1.815 mm" /></label>
+              <label>Distância Eixos<input v-model="carForm.specs.wheelbase" placeholder="Ex: 3.085 mm" /></label>
+              <label>Peso em Marcha<input v-model="carForm.specs.weight" placeholder="Ex: 2.100 kg" /></label>
+              <label>Reservatório<input v-model="carForm.specs.tankCapacity" placeholder="Ex: 80 L" /></label>
+              <label>Porta-bagagens<input v-model="carForm.specs.trunk" placeholder="Ex: 450 L" /></label>
+              <label>Lugares<input v-model="carForm.specs.seats" placeholder="Ex: 5" /></label>
+              <label>Garantia<input v-model="carForm.specs.warranty" placeholder="Ex: 6 meses" /></label>
+              <label>Documentação<input v-model="carForm.specs.documentation" placeholder="Ex: Completa & Verificada" /></label>
+            </div>
+          </div>
+
           <div class="crud-actions">
             <button type="button" class="btn btn-outline" @click="showCarModal = false">Cancelar</button>
             <button type="submit" class="btn btn-primary" :disabled="carSaving">
@@ -831,6 +912,14 @@ watch(() => auth.isVerified, (verified) => {
 .upload-thumb { position: relative; width: 76px; height: 54px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border-color); background: #fff; }
 .upload-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .upload-thumb button { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: rgba(0,0,0,0.65); color: #fff; cursor: pointer; font-size: 12px; line-height: 1; }
+.modal-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+.modal-tabs button { border: 1px solid var(--border-color); background: #f8fafc; color: var(--text-secondary); padding: 7px 12px; border-radius: 8px; font-weight: 600; font-size: 0.82rem; cursor: pointer; }
+.modal-tabs button.active { background: var(--bg-dark); color: #fff; border-color: var(--bg-dark); }
+.crud-tab-pane { display: flex; flex-direction: column; gap: 12px; }
+.features-check-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (max-width: 640px) { .features-check-grid { grid-template-columns: 1fr; } }
+.custom-feat-row { display: flex; gap: 8px; margin-top: 6px; }
+.custom-feat-row input { flex: 1; }
 
 .status-select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-color); font-weight: 600; }
 .role-badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }

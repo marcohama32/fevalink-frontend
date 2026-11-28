@@ -5,6 +5,7 @@ import { useCarsStore } from '../stores/cars'
 import { useAuthStore } from '../stores/auth'
 import { useClientStore } from '../stores/client'
 import { useUIStore } from '../stores/ui'
+import { DEFAULT_CAR_FEATURES } from '../data/carCatalog'
 import CarCard from '../components/CarCard.vue'
 import {
   Heart, BarChart3, Phone, MessageCircle,
@@ -83,44 +84,40 @@ const thumbs = computed(() => {
 const activeThumb = ref(0)
 const activeTab   = ref('features') // 'features' | 'specs'
 
-const topFeatures = [
-  'Direcção Assistida',
-  'Sistema ABS',
-  'Airbag do Condutor',
-  'Climatização Automática',
-  'Volante Multifunções',
-  'Janelas Eléctricas Dianteiras',
-  'Ar Condicionado',
-  'Airbag do Passageiro',
-  'Jantes de Liga Leve',
-  'Sensor de Estacionamento',
-]
+const topFeatures = computed(() => {
+  if (car.value && Array.isArray(car.value.features) && car.value.features.length > 0) {
+    return car.value.features
+  }
+  return DEFAULT_CAR_FEATURES.slice(0, 10)
+})
+
+const s = computed(() => car.value?.specs || {})
 
 const specColumns = computed(() => car.value ? [
   {
     title: 'Motor & Transmissão',
     rows: [
-      ['Tipo de Motor',    car.value.engine || '1.5L T-GDi'],
-      ['Cilindrada',       car.value.displacement || '1482 cc'],
-      ['Potência Máx.',   car.value.power || 'N/D'],
-      ['Binário Máx.',    car.value.torque || 'N/D'],
-      ['Nº Cilindros',    car.value.cylinders || '4'],
+      ['Tipo de Motor',    car.value.engine || 'N/D'],
+      ['Cilindrada',       s.value.displacement || car.value.displacement || 'N/D'],
+      ['Potência Máx.',   s.value.power || car.value.power || 'N/D'],
+      ['Binário Máx.',    s.value.torque || car.value.torque || 'N/D'],
+      ['Nº Cilindros',    s.value.cylinders || car.value.cylinders || 'N/D'],
       ['Transmissão',     car.value.transmission || 'Automática'],
-      ['Caixa de Velocidades', car.value.gearbox || 'Automática de 7 Velocidades'],
-      ['Tracção',         car.value.drive || 'Tracção Dianteira'],
+      ['Caixa de Velocidades', s.value.gearbox || car.value.gearbox || 'N/D'],
+      ['Tracção',         s.value.drive || car.value.drive || 'N/D'],
     ]
   },
   {
     title: 'Dimensões & Peso',
     rows: [
-      ['Comprimento',  car.value.length || '4.670 mm'],
-      ['Largura',      car.value.width  || '1.820 mm'],
-      ['Altura',       car.value.height || '1.440 mm'],
-      ['Distância Eixos', car.value.wheelbase || '2.760 mm'],
-      ['Peso em Ordem de Marcha', car.value.weight || '1.520 kg'],
-      ['Capacidade Reservatório', car.value.tankCapacity || '50 L'],
-      ['Porta-bagagens', car.value.trunk || '450 L'],
-      ['Lugares',       car.value.seats || '5'],
+      ['Comprimento',     s.value.length || car.value.length || 'N/D'],
+      ['Largura',         s.value.width  || car.value.width  || 'N/D'],
+      ['Altura',          s.value.height || car.value.height || 'N/D'],
+      ['Distância Eixos', s.value.wheelbase || car.value.wheelbase || 'N/D'],
+      ['Peso em Ordem de Marcha', s.value.weight || car.value.weight || 'N/D'],
+      ['Capacidade Reservatório', s.value.tankCapacity || car.value.tankCapacity || 'N/D'],
+      ['Porta-bagagens',  s.value.trunk || car.value.trunk || 'N/D'],
+      ['Lugares',         s.value.seats || car.value.seats || '5'],
     ]
   },
   {
@@ -130,10 +127,11 @@ const specColumns = computed(() => car.value ? [
       ['Quilometragem', formatMileage(car.value.mileage)],
       ['Cor',          car.value.color || 'N/D'],
       ['Combustível',  car.value.fuel || 'N/D'],
+      ['Volante',      car.value.steering || 'N/D'],
       ['Condição',     car.value.condition || 'N/D'],
       ['Localização',  car.value.location + ', Moçambique'],
-      ['Garantia',     '6 meses (peças mecânicas)'],
-      ['Documentação', 'Completa & Verificada'],
+      ['Garantia',     s.value.warranty || '6 meses (peças mecânicas)'],
+      ['Documentação', s.value.documentation || 'Completa & Verificada'],
     ]
   }
 ] : [])

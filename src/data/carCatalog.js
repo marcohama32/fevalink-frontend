@@ -98,6 +98,25 @@ export const CAR_MAKES_MODELS = {
 
 export const ALL_CAR_MAKES = Object.keys(CAR_MAKES_MODELS).sort((a, b) => a.localeCompare(b))
 
+export const DEFAULT_CAR_FEATURES = [
+  'Direcção Assistida',
+  'Sistema ABS',
+  'Airbag do Condutor',
+  'Airbag do Passageiro',
+  'Climatização Automática',
+  'Ar Condicionado',
+  'Volante Multifunções',
+  'Janelas Eléctricas Dianteiras',
+  'Jantes de Liga Leve',
+  'Sensor de Estacionamento',
+  'Câmara de Retaguarda',
+  'Apple CarPlay / Android Auto',
+  'Bancos em Couro',
+  'Tecto Panorâmico',
+  'Cruise Control',
+  'Tracção 4x4'
+]
+
 /**
  * Returns known models for a given make, or all models across makes if make is empty/custom.
  */
@@ -113,3 +132,4 @@ export function getModelsForMake(make) {
   }
   return [...new Set(Object.values(CAR_MAKES_MODELS).flat())].sort((a, b) => a.localeCompare(b))
 }
+
