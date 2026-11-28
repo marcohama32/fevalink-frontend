@@ -48,6 +48,7 @@ const pendingOrdersCount = computed(() => orders.value.filter((o) => o.status ==
 const users = ref([])
 const topSearched = ref([])
 const messages = ref([])
+const unreadMessagesCount = computed(() => messages.value.filter((m) => !m.read).length)
 const blogPosts = ref([])
 const companyForm = ref({ ...settingsStore.settings })
 const settingsSaving = ref(false)
@@ -679,7 +680,10 @@ watch(() => auth.isVerified, (verified) => {
           </button>
           <button :class="{ active: activeTab === 'users' }" @click="setTab('users')"><Users :size="17" /> Utilizadores</button>
           <button :class="{ active: activeTab === 'top' }" @click="setTab('top')"><TrendingUp :size="17" /> Pesquisas</button>
-          <button :class="{ active: activeTab === 'messages' }" @click="setTab('messages')"><Mail :size="17" /> Mensagens</button>
+          <button :class="{ active: activeTab === 'messages' }" @click="setTab('messages')">
+            <Mail :size="17" /> Mensagens
+            <span v-if="unreadMessagesCount > 0" class="nav-badge">{{ unreadMessagesCount }}</span>
+          </button>
           <button :class="{ active: activeTab === 'blog' }" @click="setTab('blog')"><FileText :size="17" /> Blog</button>
           <button :class="{ active: activeTab === 'contact' }" @click="setTab('contact')"><MapPin :size="17" /> Empresa</button>
         </nav>
@@ -719,6 +723,14 @@ watch(() => auth.isVerified, (verified) => {
           <p>Veja os detalhes do cliente e das viaturas para confirmar o pedido.</p>
         </div>
         <button class="btn btn-primary btn-sm" @click="setTab('orders')">Ver Compras</button>
+      </div>
+
+      <div v-if="!loading && unreadMessagesCount > 0 && activeTab !== 'messages'" class="order-alert-banner" style="background:#eff6ff;border-color:#bfdbfe;">
+        <div>
+          <strong style="color:#1e3a8a;">Tem {{ unreadMessagesCount }} {{ unreadMessagesCount === 1 ? 'nova mensagem não lida' : 'novas mensagens não lidas' }}!</strong>
+          <p style="color:#1e40af;">Veja os contactos enviados pelo formulário do portal.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" @click="setTab('messages')">Ver Mensagens</button>
       </div>
 
       <!-- KPI Cards -->
