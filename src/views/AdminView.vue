@@ -10,7 +10,7 @@ import { compressImageFiles } from '../utils/imageUpload'
 import { ALL_CAR_MAKES, DEFAULT_CAR_FEATURES, getModelsForMake } from '../data/carCatalog'
 import {
   Car, Users, ShoppingBag, DollarSign, Star, Trash2,
-  RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload
+  RefreshCw, TrendingUp, PlusCircle, ShieldCheck, LogOut, Mail, Pencil, X, Upload, AlertTriangle
 } from '@lucide/vue'
 
 const auth = useAuthStore()
@@ -221,15 +221,46 @@ const saveUser = async () => {
   }
 }
 
-const deleteUser = async (u) => {
-  if (!confirm(`Apagar o utilizador "${u.name}" (${u.email})?`)) return
+const confirmModal = ref({
+  show: false,
+  title: '',
+  message: '',
+  loading: false,
+  action: null
+})
+
+const openConfirmModal = ({ title, message, action }) => {
+  confirmModal.value = { show: true, title, message, loading: false, action }
+}
+
+const closeConfirmModal = () => {
+  if (confirmModal.value.loading) return
+  confirmModal.value.show = false
+}
+
+const runConfirmAction = async () => {
+  if (!confirmModal.value.action) return
+  confirmModal.value.loading = true
   try {
-    await apiFetch(`/admin/users/${u.id}`, { method: 'DELETE' })
-    users.value = users.value.filter((x) => x.id !== u.id)
-    stats.value.totalClients = users.value.filter((x) => x.role !== 'admin').length
+    await confirmModal.value.action()
+    confirmModal.value.show = false
   } catch (err) {
-    alert(err.message)
+    alert(err.message || 'Erro ao executar operação.')
+  } finally {
+    confirmModal.value.loading = false
   }
+}
+
+const deleteUser = (u) => {
+  openConfirmModal({
+    title: 'Apagar Utilizador',
+    message: `Tem a certeza que pretende apagar "${u.name}" (${u.email})? Esta ação não pode ser desfeita.`,
+    action: async () => {
+      await apiFetch(`/admin/users/${u.id}`, { method: 'DELETE' })
+      users.value = users.value.filter((x) => x.id !== u.id)
+      stats.value.totalClients = users.value.filter((x) => x.role !== 'admin').length
+    }
+  })
 }
 
 const formatPrice = (v) =>
@@ -299,17 +330,18 @@ const toggleActive = async (car) => {
   }
 }
 
-const deleteCar = async (car) => {
-  if (limitedMode.value) return
-  if (!confirm(`Remover "${car.title}" do catálogo?`)) return
-  try {
-    await apiFetch(`/admin/cars/${car.id}`, { method: 'DELETE' })
-    cars.value = cars.value.filter((c) => c.id !== car.id)
-    stats.value.totalCars = Math.max(0, stats.value.totalCars - 1)
-    await carsStore.fetchCars()
-  } catch (err) {
-    alert(err.message)
-  }
+const deleteCar = (car) => {
+  if (readOnly.value) return
+  openConfirmModal({
+    title: 'Remover Viatura',
+    message: `Tem a certeza que pretende remover "${car.title}" do catálogo? Esta ação não pode ser desfeita.`,
+    action: async () => {
+      await apiFetch(`/admin/cars/${car.id}`, { method: 'DELETE' })
+      cars.value = cars.value.filter((c) => c.id !== car.id)
+      stats.value.totalCars = Math.max(0, stats.value.totalCars - 1)
+      await carsStore.fetchCars()
+    }
+  })
 }
 
 const updateOrderStatus = async (order, status) => {
@@ -821,6 +853,23 @@ watch(() => auth.isVerified, (verified) => {
         </form>
       </div>
     </div>
+
+    <!-- Modal: Delete Confirmation -->
+    <div v-if="confirmModal.show" class="crud-backdrop" @click.self="closeConfirmModal">
+      <div class="crud-modal crud-modal-sm confirm-modal">
+        <div class="confirm-icon"><AlertTriangle :size="24" /></div>
+        <h3>{{ confirmModal.title }}</h3>
+        <p>{{ confirmModal.message }}</p>
+        <div class="crud-actions">
+          <button type="button" class="btn btn-outline" :disabled="confirmModal.loading" @click="closeConfirmModal">
+            Cancelar
+          </button>
+          <button type="button" class="btn btn-danger" :disabled="confirmModal.loading" @click="runConfirmAction">
+            {{ confirmModal.loading ? 'A apagar...' : 'Sim, Apagar' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -920,6 +969,13 @@ watch(() => auth.isVerified, (verified) => {
 @media (max-width: 640px) { .features-check-grid { grid-template-columns: 1fr; } }
 .custom-feat-row { display: flex; gap: 8px; margin-top: 6px; }
 .custom-feat-row input { flex: 1; }
+.confirm-modal { text-align: center; }
+.confirm-modal h3 { margin: 12px 0 8px; font-size: 1.25rem; }
+.confirm-modal p { color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 18px; }
+.confirm-modal .crud-actions { justify-content: center; }
+.confirm-icon { width: 52px; height: 52px; margin: 0 auto; border-radius: 50%; background: #fee2e2; color: #dc2626; display: flex; align-items: center; justify-content: center; }
+.btn-danger { background: #dc2626; color: #fff; border: none; padding: 10px 18px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+.btn-danger:hover { background: #b91c1c; }
 
 .status-select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-color); font-weight: 600; }
 .role-badge { padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
