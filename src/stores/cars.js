@@ -2,11 +2,21 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { apiFetch } from '../services/api'
 
+const COMPARE_KEY = 'fevalink_compare_ids'
+
 export const useCarsStore = defineStore('cars', () => {
   const cars = ref([])
 
   const favorites = ref([])
+  const compareIds = ref(JSON.parse(localStorage.getItem(COMPARE_KEY) || '[]'))
   const compareList = ref([])
+
+  const syncCompareList = () => {
+    compareList.value = compareIds.value
+      .map((id) => cars.value.find((c) => c.id === String(id)))
+      .filter(Boolean)
+    localStorage.setItem(COMPARE_KEY, JSON.stringify(compareList.value.map((c) => c.id)))
+  }
 
   // Toggle favorite status
   const toggleFavorite = (carId) => {
@@ -20,16 +30,20 @@ export const useCarsStore = defineStore('cars', () => {
 
   // Toggle comparison list
   const toggleCompare = (car) => {
-    const index = compareList.value.findIndex(c => c.id === car.id)
+    const id = String(car.id)
+    const index = compareIds.value.indexOf(id)
     if (index > -1) {
-      compareList.value.splice(index, 1)
-    } else {
-      if (compareList.value.length < 3) {
-        compareList.value.push(car)
-      } else {
-        alert('Pode comparar no máximo 3 carros de cada vez.')
-      }
+      compareIds.value.splice(index, 1)
+    } else if (compareIds.value.length < 3) {
+      compareIds.value.push(id)
     }
+    syncCompareList()
+  }
+
+  const clearCompare = () => {
+    compareIds.value = []
+    compareList.value = []
+    localStorage.removeItem(COMPARE_KEY)
   }
 
   // Fetch cars exclusively from backend database
@@ -39,6 +53,7 @@ export const useCarsStore = defineStore('cars', () => {
     try {
       const data = await apiFetch('/cars')
       cars.value = Array.isArray(data?.cars) ? data.cars : []
+      syncCompareList()
     } catch {
       cars.value = []
     } finally {
@@ -69,6 +84,7 @@ export const useCarsStore = defineStore('cars', () => {
     fetchCars,
     toggleFavorite,
     toggleCompare,
+    clearCompare,
     addCar
   }
 })
